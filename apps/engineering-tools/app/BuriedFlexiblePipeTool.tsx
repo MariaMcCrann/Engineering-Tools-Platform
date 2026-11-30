@@ -183,10 +183,18 @@ export function BuriedFlexiblePipeTool() {
     <aside className="calc-results"><p>LIVE RESULTS</p>
       <div className="result-hero"><span>Long-term vertical deflection, Δy/D</span><strong>{r ? fmt(r.dyOverDPct, 2) : "—"}<small>%</small></strong></div>
       {!r && <p role="alert">Enter valid inputs. Select an available pipe class; soil moduli must be positive and trench width must be at least the outside diameter.</p>}
-      {r && <><div className="check-row">
-        <span className={r.deflectionOk ? "pass" : "fail"}>{r.deflectionOk ? "✓ Deflection satisfactory" : "✕ Deflection too high"}</span>
-        <span className={r.strengthOk ? "pass" : "fail"}>{r.strengthOk ? "✓ Bending strain satisfactory" : "✕ Bending strain too high"}</span>
-        <span className={r.bucklingOk ? "pass" : "fail"}>{r.bucklingOk ? "✓ Buckling satisfactory" : "✕ Failed in buckling"}</span>
+      <Metric name="Overall design check result" value={!r ? "NOT ASSESSED — invalid or incomplete inputs" : r.deflectionOk && r.strengthOk && r.bucklingOk ? "SATISFACTORY — all three checks pass" : "UNSATISFACTORY — one or more checks fail"} />
+      {r && <>
+      <h3 className="result-section-title">Design check summary</h3>
+      <div style={{ overflowX: "auto" }}>
+        <table aria-label="Buried flexible pipe design check summary" style={{ minWidth: 360 }}>
+          <thead><tr><th>Check</th><th>Calculated</th><th>Allowable criterion</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Vertical deflection</th><td>{fmt(r.dyOverDPct, 3)} %</td><td>{"< "}{fmt(Number(effectiveDeflection), 3)} %</td><td className={r.deflectionOk ? "pass" : "fail"}><strong>{r.deflectionOk ? "SATISFACTORY" : "UNSATISFACTORY"}</strong></td></tr>
+            <tr><th scope="row">Bending strain</th><td>{fmt(r.bendingStrain, 3)} %</td><td>{"< "}{fmt(Number(effectiveStrain), 3)} %</td><td className={r.strengthOk ? "pass" : "fail"}><strong>{r.strengthOk ? "SATISFACTORY" : "UNSATISFACTORY"}</strong></td></tr>
+            <tr><th scope="row">Buckling pressure</th><td>{fmt(r.qPredicted, 3)} kPa</td><td>{"< "}{fmt(r.qAll, 3)} kPa</td><td className={r.bucklingOk ? "pass" : "fail"}><strong>{r.bucklingOk ? "SATISFACTORY" : "UNSATISFACTORY"}</strong></td></tr>
+          </tbody>
+        </table>
       </div>
       <h3 className="result-section-title">Stiffness</h3>
       <Metric name="Second moment of area, I" value={fmt(r.I, 9) + " m⁴/m"} /><Metric name="Ring-bending stiffness, SDL" value={fmt(r.SDL, 1) + " N/m/m"} />
