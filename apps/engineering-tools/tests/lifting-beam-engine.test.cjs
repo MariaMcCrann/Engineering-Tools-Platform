@@ -88,3 +88,45 @@ near(B.resolveState({...restrained,...clamped,effectiveLength:20}).Mcap,B.resolv
 assert.ok(B.resolveState({...restrained,...clamped}).Mcap>=B.resolveState({...restrained,capBasis:'ltb'}).Mcap);
 assert.equal(B.comparison({...restrained,...clamped}).scope,'Top flange continuously restrained (user confirmed)');
 console.log('Top flange restrained basis: confirmation required and supplied Tedds actual-loading results reproduced.');
+
+// Dynamic factor acts on the beam self-weight as well as the payload.
+{const empty={...B.defaults(),loads:[{type:'point',mass:0,width:0,center:3.95}]};
+ near(B.calculate({...empty,dynamic:1.3}).beams[0].u.maxM,1.3*B.calculate({...empty,dynamic:1}).beams[0].u.maxM,1e-9);
+ near(B.calculate({...empty,dynamic:1.3}).beams[0].v.maxD,1.3*B.calculate({...empty,dynamic:1}).beams[0].v.maxD,1e-9);}
+
+// AS 4100 cl 5.12.3 bending-shear interaction reproduces the supplied Tedds point-load runs.
+{const tb={...B.defaults(),catalogueId:'custom',capBasis:'verified',Mcap:798.7/2,Vcap:1250.3/2,o:0,mass:67.5,I:295.8e6,As:3859,gG:1.2,gQ:1.5,dynamic:1};
+ near(B.calculate({...tb,loads:[{type:'point',mass:332/B.g,width:0,center:3.95}]}).ratios[1],0.972,0.001);
+ near(B.calculate({...tb,loads:[{type:'point',mass:265/B.g,width:0,center:3.95}]}).ratios[1],0.264,0.001);
+ // Below 0.75 phiMs there is no reduction.
+ const low=B.calculate({...tb,loads:[{type:'point',mass:50/B.g,width:0,center:3.95}]});near(low.ratios[1],low.beams[0].u.maxV/tb.Vcap,1e-9);}
+
+// Compression capacity for 460UB67.1 against an independent AS 4100 cl 6.2/6.3.3 hand calculation.
+{const k=B.resolveState({...B.defaults(),effectiveLength:11.06}).compression;
+ near(k.Ag,8467,1);near(k.kf,0.909,0.001);near(k.phiNs,2078.9,0.2);near(k.phiNcx,1732.9,0.5);near(k.phiNcy,180.5,0.3);
+ // Restrained basis: deck restrains the minor axis.
+ assert.equal(B.resolveState({...B.defaults(),...clamped,capBasis:'section'}).compression.phiNcy,null);}
+
+// Inclined slings: compression combined with bending governs over plain bending, and is zero for vertical slings.
+{const d=B.defaults(),v=B.calculate(d),i=B.calculate({...d,angle:30});
+ assert.equal(v.ratios[3],0);assert.ok(i.ratios[3]>i.ratios[0]);assert.equal(i.governing,'Combined compression and bending');
+ const b=i.beams[0],c=b.combined;near(c.N,Math.max(b.u.RA,b.u.RB)*Math.tan(Math.PI/6));
+ near(b.uc,Math.max(c.N/c.phiNs+b.u.maxM/B.resolveState(d).sectionM,c.N/c.phiNcx+b.u.maxM/B.resolveState(d).sectionM,c.N/c.phiNcy+b.u.maxM/B.resolveState(d).Mcap));
+ assert.ok(B.ceiling({...d,angle:30}).mass<B.ceiling(d).mass);
+ // User-supplied capacities need phiNc once slings are inclined.
+ const ver={...d,capBasis:'verified',Mcap:300,Vcap:600,angle:30};
+ assert.ok(B.calculate(ver).errors.some(e=>e.includes('φNc')));
+ const vr=B.calculate({...ver,Ncap:1000}).beams[0];near(vr.uc,vr.combined.N/1000+vr.u.maxM/300);
+ assert.equal(B.calculate({...ver,angle:0}).errors.length,0);}
+
+// Warnings: Le below the lug spacing, Le below 1.4 x lug spacing, no dynamic allowance, lug eccentricity.
+{const d=B.defaults();
+ assert.equal(B.calculate(d).warnings.filter(w=>w.startsWith('Lₑ')||w.startsWith('Effective length')).length,0);
+ assert.ok(B.calculate({...d,effectiveLength:6}).warnings.some(w=>w.startsWith('Effective length')));
+ assert.ok(B.calculate({...d,effectiveLength:7.9}).warnings.some(w=>w.includes('kl = 1.4')));
+ assert.ok(B.calculate(d).warnings.some(w=>w.startsWith('Dynamic factor')));
+ assert.ok(!B.calculate({...d,dynamic:1.2}).warnings.some(w=>w.startsWith('Dynamic factor')));
+ assert.ok(!B.calculate({...d,gG:1,gQ:1}).warnings.some(w=>w.startsWith('Dynamic factor')));
+ assert.ok(B.calculate({...d,angle:20}).warnings.some(w=>w.includes('lug eccentricity')));
+ assert.equal(d.effectiveLength,11.06);}
+console.log('Dynamic self-weight, bending-shear interaction (Tedds 0.972/0.264), compression capacity, inclined-sling interaction and warnings passed.');

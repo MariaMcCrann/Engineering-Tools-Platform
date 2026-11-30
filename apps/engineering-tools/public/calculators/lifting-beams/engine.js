@@ -10,6 +10,25 @@ const sectionSource='https://www.infrabuild.com/wp-content/uploads/sites/8/2022/
 const sections=[[610,125,611.6,229,19.6,11.9,986,3230,39.3,1560,3450,280,300,3680],[610,113,607,228,17.3,11.2,875,2880,34.3,1140,2980,280,300,3290],[610,101,602,228,14.8,10.6,761,2530,29.3,790,2530,300,320,2900],[530,92.4,533,209,15.6,10.2,554,2080,23.8,775,1590,300,320,2370],[530,82,528.2,209,13.2,9.6,477,1810,20.1,526,1330,300,320,2070],[460,82.1,460.4,191,16,9.9,372,1610,18.6,701,919,300,320,1840],[460,74.6,457.4,190,14.5,9.1,335,1460,16.6,530,815,300,320,1660],[460,67.1,453.8,190,12.7,8.5,296,1300,14.5,378,708,300,320,1480],[410,59.7,406.4,178,12.8,7.8,216,1060,12.1,337,467,300,320,1200],[410,53.7,402.6,178,10.9,7.6,188,933,10.3,234,394,320,320,1060],[360,56.7,358.6,172,13,8,161,899,11,338,330,300,320,1010],[360,50.7,355.6,171,11.5,7.3,142,798,9.6,241,284,300,320,897],[360,44.7,352,171,9.7,6.9,121,689,8.1,161,237,320,320,770],[310,46.2,307.2,166,11.8,6.7,100,654,9.01,233,197,300,320,729],[310,40.4,304,165,10.2,6.1,86.4,569,7.65,157,165,320,320,633],[310,32,298,149,8,5.5,63.2,424,4.42,86.5,92.9,320,320,467],[250,37.3,256.2,146,10.9,6.4,55.7,435,5.66,158,85.2,320,320,486],[250,31.4,251.6,146,8.6,6.1,44.5,354,4.47,89.3,65.9,320,320,395],[250,25.7,248,124,8,5,35.4,285,2.55,67.4,36.7,320,320,319],[200,29.8,207,134,9.6,6.3,29.1,281,3.86,105,37.6,320,320,316],[200,25.4,203.2,133,7.8,5.8,23.6,232,3.06,62.7,29.2,320,320,259],[200,22.3,201.6,133,7,5,21,208,2.75,45,26,320,320,227],[200,18.2,198,99,7,4.5,15.8,160,1.14,38.6,10.4,320,320,180],[180,22.2,179,90,10,6,15.3,171,1.22,81.6,8.71,320,320,195],[180,18.1,175,90,8,5,12.1,139,0.975,44.8,6.8,320,320,157],[180,16.1,173,90,7,4.5,10.6,123,0.853,31.5,5.88,320,320,138],[150,18,155,75,9.5,6,9.05,117,0.672,60.5,3.56,320,320,135],[150,14,150,75,7,5,6.66,88.8,0.495,28.1,2.53,320,320,102]].map(([size,mass,d,bf,tf,tw,I,Z,Iy,J,Iw,fy,fyw,Ze])=>({
  id:size+'UB'+mass,name:size+' UB '+mass,mass,d,bf,tf,tw,I:I*1e6,Z:Z*1e3,Iy:Iy*1e6,J:J*1e3,Iw:Iw*1e9,fy,fyw,Ze:Ze*1e3
 }));
+// AS 4100 cl 6.2 / 6.3: effective-width form factor and member compression capacity.
+// Root radii are ignored (Ag slightly low, conservative). alpha_b = 0 for kf = 1 and the
+// conservative 0.5 for kf < 1 (hot-rolled UB, Table 6.3.3).
+function compressionSection(p){
+ const bf=(p.bf-p.tw)/2,bw=p.d-2*p.tf;
+ const lf=bf/p.tf*Math.sqrt(p.fy/250),lw=bw/p.tw*Math.sqrt(p.fyw/250);
+ const bef=Math.min(bf,bf*16/lf),bew=Math.min(bw,bw*45/lw);
+ const Ag=2*p.bf*p.tf+bw*p.tw,Ae=2*(2*bef+p.tw)*p.tf+bew*p.tw;
+ // Squash load on the lower of the flange/web yield stresses (single fy, as the ASI capacity tables).
+ const Ns=Ae*Math.min(p.fy,p.fyw)/1000;
+ return {Ag,Ae,kf:Ae/Ag,Ns,phiNs:0.9*Ns};
+}
+function columnFactor(leMm,r,kf,fy){
+ const ln=(leMm/r)*Math.sqrt(kf)*Math.sqrt(fy/250),ab=kf<1?0.5:0;
+ const aa=2100*(ln-13.5)/(ln*ln-15.3*ln+2050),lam=ln+aa*ab;
+ if(lam<=0)return 1;
+ const eta=Math.max(0,0.00326*(lam-13.5)),k=(lam/90)**2,xi=(k+1+eta)/(2*k);
+ return Math.min(1,xi*(1-Math.sqrt(Math.max(0,1-(90/(xi*lam))**2))));
+}
 function sectionState(s,id){
  const p=sections.find(p=>p.id===id);if(!p)throw new Error('Unknown UB section.');
  const sectionM=0.9*p.fy*p.Ze/1e6;
@@ -23,7 +42,12 @@ function sectionState(s,id){
   reduction=Math.min(1,1.8/(Math.sqrt(ratio*ratio+3)+ratio));
   Mcap=sectionM*reduction;
  }
- return {...s,catalogueId:id,section:p.name,mass:p.mass,I:p.I,Z:p.Z,As:p.d*p.tw,
+ const c=compressionSection(p),fyc=Math.max(p.fy,p.fyw);
+ const ax=columnFactor(s.L*1000,Math.sqrt(p.I/c.Ag),c.kf,fyc);
+ // Minor axis: the clamped deck restrains the top flange in the 'section' basis; otherwise use Le.
+ const ay=s.capBasis==='ltb'?columnFactor(s.effectiveLength*1000,Math.sqrt(p.Iy/c.Ag),c.kf,fyc):null;
+ const compression={...c,phiNcx:ax*c.phiNs,phiNcy:ay===null?null:ay*c.phiNs};
+ return {...s,catalogueId:id,section:p.name,mass:p.mass,I:p.I,Z:p.Z,As:p.d*p.tw,compression,
   Mcap:s.capBasis==='verified'?s.Mcap:Mcap,Vcap:s.capBasis==='verified'?s.Vcap:Vcap,
   sectionM,Mo,reduction,sectionData:p};
 }
@@ -50,7 +74,7 @@ function suggestSection(s){
  }
  return {reason:'No larger UB in this catalogue meets the calculated WLL screening for these inputs. Review the lifting arrangement or obtain a separately designed lifting system.'};
 }
-const defaults=()=>({catalogueId:'460UB67.1',effectiveLength:7.9,wllFactor:1.5,restraintConfirmed:false,restraintDetail:'',project:'Bridge deck lift',number:'',designer:'Maria',section:'460 UB 67.1',L:7.9,o:0.3,mass:67.1,E:200000,G:80000,I:295800000,As:3859,Z:1303000,Mcap:399.33,Vcap:625.16,capBasis:'ltb',share:50,n:2,dynamic:1,gG:1.2,gQ:1.5,defRatio:250,stiffness:1,angle:0,loads:[{type:'udl',mass:27.3,width:7.5,center:3.95}]});
+const defaults=()=>({catalogueId:'460UB67.1',effectiveLength:11.06,Ncap:0,wllFactor:1.5,restraintConfirmed:false,restraintDetail:'',project:'Bridge deck lift',number:'',designer:'Maria',section:'460 UB 67.1',L:7.9,o:0.3,mass:67.1,E:200000,G:80000,I:295800000,As:3859,Z:1303000,Mcap:399.33,Vcap:625.16,capBasis:'ltb',share:50,n:2,dynamic:1,gG:1.2,gQ:1.5,defRatio:250,stiffness:1,angle:0,loads:[{type:'udl',mass:27.3,width:7.5,center:3.95}]});
 function validate(s){
  let e=[];
  if(!Number.isFinite(s.wllFactor??1.5)||(s.wllFactor??1.5)<1)e.push('WLL calculation factor must be at least 1.0.');
@@ -62,6 +86,7 @@ function validate(s){
  if(s.capBasis==='section'&&(s.restraintConfirmed!==true||!String(s.restraintDetail??'').trim()))e.push('Top flange restraint: tick the confirmation and describe how the deck is clamped to the top flange.');const positive=['L','mass','E','G','I','As','Z','Mcap','Vcap','dynamic','gG','gQ','defRatio','stiffness'];
  for(const k of positive)if(!Number.isFinite(s[k])||s[k]<=0)e.push(k+' must be greater than zero.');
  if(!Number.isFinite(s.o)||s.o<0)e.push('End overhang must be zero or positive.');
+ if(Number.isFinite(s.angle)&&s.angle>0&&(s.capBasis==='verified'||!s.catalogueId||s.catalogueId==='custom')&&!(Number.isFinite(s.Ncap)&&s.Ncap>0))e.push('Inclined slings put the beam in compression: enter the design compression capacity φNc per beam.');
  if(![1,2].includes(s.n))e.push('Select one or two beams.');
  if(!Number.isFinite(s.share)||s.share<=0||s.share>=100)e.push('Beam 1 share must be between 0 and 100%.');
  if(!Number.isFinite(s.angle)||s.angle<0||s.angle>=80)e.push('Sling angle must be from 0 to less than 80° from vertical.');
@@ -70,7 +95,8 @@ function validate(s){
  return e;
 }
 function response(s,share,scale=1,strength=true){
- const L=s.L,o=s.o, sw=s.mass*g/1000*(strength?s.gG:1),qf=(strength?s.gQ:1)*s.dynamic;
+ // The hoisting dynamic factor acts on everything suspended from the hook, including the beam.
+ const L=s.L,o=s.o, sw=s.mass*g/1000*(strength?s.gG:1)*s.dynamic,qf=(strength?s.gQ:1)*s.dynamic;
  const udls=[{a:-o,b:L+o,q:sw}],points=[];
  for(const l of s.loads){let P=l.mass*g*share*scale*qf;if(l.type==='point')points.push({x:l.center,P});else udls.push({a:l.center-l.width/2,b:l.center+l.width/2,q:P/l.width});}
  let total=0,mom=0;udls.forEach(l=>{let w=l.q*(l.b-l.a);total+=w;mom+=w*(l.a+l.b)/2;});points.forEach(l=>{total+=l.P;mom+=l.P*l.x;});
@@ -86,16 +112,38 @@ function response(s,share,scale=1,strength=true){
  let maxM=0,xM=0,maxV=0,maxD=0,xD=0;
  for(const x of critical){let m=Math.abs(M(x));if(m>maxM){maxM=m;xM=x;}for(const xx of [x-1e-8,x+1e-8]){if(xx>=-o&&xx<=L+o)maxV=Math.max(maxV,Math.abs(V(xx)));}}
  const samples=[];for(let i=0;i<=500;i++){let x=-o+(L+2*o)*i/500;let dd=d(x);if(Math.abs(dd)>maxD){maxD=Math.abs(dd);xD=x;}samples.push({x,M:M(x),V:V(x),d:dd});}
- return {RA,RB,maxM,xM,maxV,maxD,xD,samples,total};
+ return {RA,RB,maxM,xM,maxV,maxD,xD,samples,total,V,M,critical};
 }
 function calculate(s,scale=1){
  let errors=validate(s);if(errors.length)return {errors};
  s=resolveState(s);errors=validate(s);if(errors.length)return {errors};
  const shares=s.n===1?[1]:[s.share/100,1-s.share/100];
- const beams=shares.map((share,i)=>{let u=response(s,share,scale,true),v=response(s,share,scale,false),r=s.angle*Math.PI/180;return {name:'Beam '+(i+1),share,u,v,um:u.maxM/s.Mcap,uv:u.maxV/s.Vcap,ud:v.maxD/(s.L*1000/s.defRatio),sling:Math.max(u.RA,u.RB)/Math.cos(r),slingService:Math.max(v.RA,v.RB)/Math.cos(r),H:Math.max(u.RA,u.RB)*Math.tan(r),stress:u.maxM*1e6/s.Z};});
- let ratios=[Math.max(...beams.map(b=>b.um)),Math.max(...beams.map(b=>b.uv)),Math.max(...beams.map(b=>b.ud))];
+ const phiMs=s.sectionM??s.Mcap,userN=s.capBasis==='verified'||!s.compression;
+ const beams=shares.map((share,i)=>{let u=response(s,share,scale,true),v=response(s,share,scale,false),r=s.angle*Math.PI/180;
+  // AS 4100 cl 5.12.3: shear capacity reduced where M* > 0.75 phiMs, checked along the beam.
+  let uv=0;const xs=[...u.critical.flatMap(x=>[x-1e-8,x+1e-8]),...u.samples.map(p=>p.x)].filter(x=>x>=-s.o&&x<=s.L+s.o);
+  for(const x of xs){const m=Math.abs(u.M(x)),f=m<=0.75*phiMs?1:Math.max(0,2.2-1.6*m/phiMs),vv=Math.abs(u.V(x));uv=Math.max(uv,f>0?vv/(s.Vcap*f):vv>0?1e9:0);}
+  // Inclined slings: uniform compression between the lugs, AS 4100 Section 8 linear interaction
+  // (section 8.3, in-plane 8.4.2.2 and out-of-plane 8.4.4.1 simplified forms).
+  const N=Math.max(u.RA,u.RB)*Math.tan(r);let uc=0,combined=null;
+  if(N>0){
+   if(userN){uc=N/s.Ncap+u.maxM/s.Mcap;combined={N,basis:'user',phiNc:s.Ncap};}
+   else{const c=s.compression,parts=[N/c.phiNs+u.maxM/phiMs,N/c.phiNcx+u.maxM/phiMs];if(c.phiNcy!==null)parts.push(N/c.phiNcy+u.maxM/s.Mcap);uc=Math.max(...parts);combined={N,basis:'catalogue',phiNs:c.phiNs,phiNcx:c.phiNcx,phiNcy:c.phiNcy};}
+  }
+  return {name:'Beam '+(i+1),share,u,v,um:u.maxM/s.Mcap,uv,ud:v.maxD/(s.L*1000/s.defRatio),uc,combined,sling:Math.max(u.RA,u.RB)/Math.cos(r),slingService:Math.max(v.RA,v.RB)/Math.cos(r),H:N,stress:u.maxM*1e6/s.Z};});
+ let ratios=[Math.max(...beams.map(b=>b.um)),Math.max(...beams.map(b=>b.uv)),Math.max(...beams.map(b=>b.ud)),Math.max(...beams.map(b=>b.uc))];
  let index=ratios.indexOf(Math.max(...ratios));
- return {errors:[],beams,ratios,governing:['Bending','Shear','Deflection'][index],ratio:ratios[index],payload:s.loads.reduce((v,l)=>v+l.mass,0)*scale,tare:s.mass*(s.L+2*s.o)*s.n/1000};
+ return {errors:[],warnings:warnings(s),beams,ratios,governing:['Bending','Shear','Deflection','Combined compression and bending'][index],ratio:ratios[index],payload:s.loads.reduce((v,l)=>v+l.mass,0)*scale,tare:s.mass*(s.L+2*s.o)*s.n/1000};
+}
+function warnings(s){
+ const w=[];
+ if(s.capBasis==='ltb'){
+  if(s.effectiveLength<s.L-1e-9)w.push('Effective length Lₑ = '+s.effectiveLength+' m is shorter than the lug spacing ('+s.L+' m). That needs proven intermediate restraints to the compression (top) flange. If the deck is clamped to the top flange, use the restrained basis instead.');
+  else if(s.effectiveLength<1.4*s.L-1e-6)w.push('Lₑ is less than 1.4 × lug spacing ('+(1.4*s.L).toFixed(2)+' m). If the payload bears on the top flange (deck resting on the beams), AS 4100 Table 5.6.3 load height factor kl = 1.4 applies. Twist restraint at the lugs (kt) also needs checking.');
+ }
+ if(s.dynamic<1.05&&s.gQ>1)w.push('Dynamic factor is 1.0: no allowance for hoisting dynamics. Use a value for the crane and hoisting class (AS 1418.1), or justify 1.0.');
+ if(s.angle>0)w.push('Inclined slings: compression is combined with bending, but the moment from the sling line sitting above the beam centroid (lug eccentricity) is not included.');
+ return w;
 }
 function ceiling(s){
  const zero=calculate(s,0);if(zero.errors.length)return null;
@@ -106,5 +154,5 @@ function ceiling(s){
  const r=calculate(s,low);return {mass:base*low,governing:r.governing};
 }
 function envelope(s,widths){return widths.map(width=>{let state={...s,loads:[{type:'udl',mass:1,width,center:s.L/2}]};let c=ceiling(state);return {width,...c};});}
-const api={sections,sectionSource,sectionState,resolveState,comparison,suggestSection,g,defaults,validate,response,calculate,ceiling,envelope};if(typeof module!=='undefined')module.exports=api;else root.BeamEngine=api;
+const api={compressionSection,columnFactor,warnings,sections,sectionSource,sectionState,resolveState,comparison,suggestSection,g,defaults,validate,response,calculate,ceiling,envelope};if(typeof module!=='undefined')module.exports=api;else root.BeamEngine=api;
 })(typeof window!=='undefined'?window:globalThis);
