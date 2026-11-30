@@ -34,7 +34,7 @@ function comparison(s){
  return {errors:[],wllFactor,wll,wllRemaining:wll===null?null:wll-r.payload,wllUtilisation:wll===null?null:wll>0?r.payload/wll:r.payload>0?Infinity:0,wllStatus:wll===null?'unavailable':r.payload>wll+1e-9?'exceeded':'within',payload:r.payload,ceiling:c?.mass??null,remaining:c?c.mass-r.payload:null,
   governing:c?.governing??r.governing,ratio:r.ratio,
   status:r.ratio>1?'exceeded':'within',
-  scope:s.capBasis==='verified'?'Entered member capacities':'Preliminary member screening'};
+  scope:s.capBasis==='verified'?'Entered member capacities':s.capBasis==='section'?'Top flange continuously restrained (user confirmed)':'Preliminary member screening'};
 }
 
 function suggestSection(s){
@@ -50,14 +50,16 @@ function suggestSection(s){
  }
  return {reason:'No larger UB in this catalogue meets the calculated WLL screening for these inputs. Review the lifting arrangement or obtain a separately designed lifting system.'};
 }
-const defaults=()=>({catalogueId:'460UB67.1',effectiveLength:7.9,wllFactor:1.5,project:'Bridge deck lift',number:'',designer:'Maria',section:'460 UB 67.1',L:7.9,o:0.3,mass:67.1,E:200000,G:80000,I:295800000,As:3859,Z:1303000,Mcap:399.33,Vcap:625.16,capBasis:'ltb',share:50,n:2,dynamic:1,gG:1.2,gQ:1.5,defRatio:250,stiffness:1,angle:0,loads:[{type:'udl',mass:27.3,width:7.5,center:3.95}]});
+const defaults=()=>({catalogueId:'460UB67.1',effectiveLength:7.9,wllFactor:1.5,restraintConfirmed:false,restraintDetail:'',project:'Bridge deck lift',number:'',designer:'Maria',section:'460 UB 67.1',L:7.9,o:0.3,mass:67.1,E:200000,G:80000,I:295800000,As:3859,Z:1303000,Mcap:399.33,Vcap:625.16,capBasis:'ltb',share:50,n:2,dynamic:1,gG:1.2,gQ:1.5,defRatio:250,stiffness:1,angle:0,loads:[{type:'udl',mass:27.3,width:7.5,center:3.95}]});
 function validate(s){
  let e=[];
  if(!Number.isFinite(s.wllFactor??1.5)||(s.wllFactor??1.5)<1)e.push('WLL calculation factor must be at least 1.0.');
  if(!['section','ltb','verified'].includes(s.capBasis))e.push('Select a valid capacity basis.');
  if(s.catalogueId&&s.catalogueId!=='custom'&&!sections.some(p=>p.id===s.catalogueId))e.push('Unknown UB section.');
  if(s.capBasis==='ltb'&&(!Number.isFinite(s.effectiveLength)||s.effectiveLength<=0))e.push('Effective buckling length must be greater than zero.');
- if(s.capBasis==='ltb'&&(!s.catalogueId||s.catalogueId==='custom'))e.push('Automatic buckling screening requires a catalogue UB.');const positive=['L','mass','E','G','I','As','Z','Mcap','Vcap','dynamic','gG','gQ','defRatio','stiffness'];
+ if(s.capBasis==='ltb'&&(!s.catalogueId||s.catalogueId==='custom'))e.push('Automatic buckling screening requires a catalogue UB.');
+ // Continuous top flange restraint removes the buckling check entirely, so it must be positively confirmed and described.
+ if(s.capBasis==='section'&&(s.restraintConfirmed!==true||!String(s.restraintDetail??'').trim()))e.push('Top flange restraint: tick the confirmation and describe how the deck is clamped to the top flange.');const positive=['L','mass','E','G','I','As','Z','Mcap','Vcap','dynamic','gG','gQ','defRatio','stiffness'];
  for(const k of positive)if(!Number.isFinite(s[k])||s[k]<=0)e.push(k+' must be greater than zero.');
  if(!Number.isFinite(s.o)||s.o<0)e.push('End overhang must be zero or positive.');
  if(![1,2].includes(s.n))e.push('Select one or two beams.');

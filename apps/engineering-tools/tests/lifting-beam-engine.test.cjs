@@ -7,7 +7,8 @@ const B=context.module.exports;
 const assert=require('node:assert/strict');
 const s=B.defaults();
 function near(x,y,tol=1e-6){assert.ok(Math.abs(x-y)<=tol,`${x} differs from ${y}`);}
-let p={...s,catalogueId:'custom',capBasis:'section',n:1,o:0,mass:1e-9,gG:1,gQ:1,loads:[{type:'point',mass:10/B.g,width:0,center:s.L/2}]};
+const clamped={restraintConfirmed:true,restraintDetail:'Deck clamped to top flange (test)'};
+let p={...s,...clamped,catalogueId:'custom',capBasis:'section',n:1,o:0,mass:1e-9,gG:1,gQ:1,loads:[{type:'point',mass:10/B.g,width:0,center:s.L/2}]};
 let r=B.calculate(p).beams[0];near(r.u.RA,5);near(r.u.maxM,10*s.L/4);
 const EI=s.E*1000*s.I*1e-12,GA=s.G*1000*s.As*1e-6;
 near(r.v.maxD,1000*(10*s.L**3/(48*EI)+10*s.L/(4*GA)),1e-5);
@@ -50,7 +51,7 @@ assert.ok(B.comparison(s).remaining<0);
 assert.equal(B.comparison({...s,loads:[{type:'point',mass:0,width:0,center:3.95}]}).ceiling,null);
 console.log('UB catalogue, buckling screening, sharing sensitivity, capacity limits and deck comparisons passed.');
 
-const screenshot={...B.defaults(),capBasis:'section',loads:[{type:'udl',mass:38.16,width:5.3,center:4.25}]};
+const screenshot={...B.defaults(),...clamped,capBasis:'section',loads:[{type:'udl',mass:38.16,width:5.3,center:4.25}]};
 const factored=B.comparison(screenshot);
 near(factored.ceiling,40.99708179,1e-6);
 near(factored.wll,factored.ceiling/1.5);
@@ -72,3 +73,18 @@ assert.ok(B.suggestSection({...screenshot,catalogueId:'custom'}).reason);
 assert.ok(B.suggestSection({...screenshot,n:1}).reason);
 assert.equal(B.comparison({...screenshot,loads:[{type:'point',mass:0,width:0,center:3.95}]}).wllStatus,'unavailable');
 console.log('Additional WLL factor, unchanged load effects, legacy cases and larger UB sizing checks passed.');
+
+// Top flange continuously restrained (deck clamped) must be confirmed and described before it calculates.
+const restrained={...B.defaults(),capBasis:'section',o:0,gG:1,gQ:1,loads:[{type:'udl',mass:196/B.g,width:5,center:3.95},{type:'udl',mass:98/B.g,width:2.5,center:3.95},{type:'udl',mass:59/B.g,width:1,center:3.95}]};
+assert.ok(B.calculate(restrained).errors.some(e=>e.startsWith('Top flange restraint')));
+assert.ok(B.calculate({...restrained,restraintConfirmed:true,restraintDetail:'   '}).errors.length);
+assert.ok(B.calculate({...restrained,restraintConfirmed:false,restraintDetail:'Clamps at 600'}).errors.length);
+const tedds=B.calculate({...restrained,...clamped});
+assert.equal(tedds.errors.length,0);
+// Supplied Tedds "Actual Loading" (2 x 460UB67.1, top flange fully restrained, 1.0 factors): M* 547 kNm, V* 181.7 kN, M ratio 0.685, deflection 28.8 mm.
+near(tedds.beams[0].u.maxM*2,547,0.5);near(tedds.beams[0].u.maxV*2,181.7,0.2);near(tedds.ratios[0],0.685,0.003);near(tedds.beams[0].v.maxD,28.8,0.1);
+// Restrained basis ignores effective length and is never below the buckling screen.
+near(B.resolveState({...restrained,...clamped,effectiveLength:20}).Mcap,B.resolveState({...restrained,...clamped,effectiveLength:2}).Mcap);
+assert.ok(B.resolveState({...restrained,...clamped}).Mcap>=B.resolveState({...restrained,capBasis:'ltb'}).Mcap);
+assert.equal(B.comparison({...restrained,...clamped}).scope,'Top flange continuously restrained (user confirmed)');
+console.log('Top flange restrained basis: confirmation required and supplied Tedds actual-loading results reproduced.');
