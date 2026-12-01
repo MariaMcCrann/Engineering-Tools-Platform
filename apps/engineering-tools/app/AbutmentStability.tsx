@@ -159,18 +159,47 @@ function AbutmentForm({ saved, seat, persist }: { saved: SavedAbutment | null; s
       </Card>
 
       <Card step="2" title="Abutment geometry and backfill">
-        <BankSeatDiagram view="abutment" />
+        <figure className="max-w-xl rounded border border-slate-300 bg-slate-50 p-3 text-slate-900">
+          <svg viewBox="0 0 520 270" role="img"
+            aria-label="Abutment section showing the toe and heel, the footing underside datum, and dimensions B, H, x deck, x concrete and z braking"
+            className="h-auto w-full" stroke="currentColor" fill="none" strokeWidth="1.5">
+            <path d="M130 220V198H208V88H279V198H415V220Z" fill="#e2e8f0" />
+            <path d="M279 88H455V198H279Z" fill="#f4e8d2" stroke="none" />
+            <path d="M279 88H455 M279 88V198" />
+            <path d="M36 111H208V123H36Z M187 123H208" fill="#dbeafe" />
+            <path d="M130 220H476 M198 123H97 M455 88H476" strokeDasharray="4 4" />
+            <path d="M198 123V45 M130 220V45 M257 172V63 M130 251V220 M415 251V220" strokeDasharray="3 4" />
+            <path d="M130 45H198 M130 40V50 M198 40V50 M130 63H257 M130 58V68 M257 58V68
+                     M130 251H415 M130 246V256 M415 246V256 M468 88V220 M463 88H473 M463 220H473
+                     M103 123V220 M98 123H108 M98 220H108" stroke="#245888" />
+            <circle cx="198" cy="123" r="3" fill="#245888" stroke="none" />
+            <circle cx="257" cy="172" r="3" fill="#245888" stroke="none" />
+            <g fill="currentColor" stroke="none" fontSize="14">
+              <text x="141" y="38">x deck</text><text x="174" y="81">x concrete</text>
+              <text x="299" y="80">Backfill surface</text><text x="44" y="104">Deck</text>
+              <text x="54" y="170">z brake</text><text x="480" y="158">H</text>
+              <text x="121" y="240">Toe</text><text x="399" y="240">Heel</text>
+              <text x="267" y="267">B</text>
+            </g>
+          </svg>
+          <figcaption className="mt-2 text-sm">Section along the bridge, schematic. Measure horizontal offsets from the toe on the bridge side. The underside of the footing or pile cap is the vertical datum. L runs across the bridge, out of this section.</figcaption>
+        </figure>
+        <h3 className="mb-2 mt-4 text-sm font-semibold">Abutment dimensions and load positions</h3>
         <div className="calc-fields">
-          {field("length", "Abutment length across bridge", "m")}
-          {field("height", "Retained height H", "m", "Top of fill to underside of footing")}
-          {field("bearing", "Deck bearing distance from toe", "m")}
-          {field("volume", "Abutment concrete volume", "m³")}
-          {field("concrete", "Concrete unit weight", "kN/m³", "AS 5100.2 Cl 5: 25 for reinforced")}
-          {field("centroid", "Concrete centroid from toe", "m")}
-          {field("density", "Backfill unit weight", "kN/m³")}
-          {field("ka", "Active pressure coefficient Ka", undefined, "0.33 for φ' = 30°")}
-          {field("surchargeKpa", "Traffic surcharge on approach", "kPa", "Cl 14.2. Confirm for the project")}
-          {field("brakeHeight", "Braking force height above base", "m", "Usually the bearing level")}
+          {field("length", "L — Abutment length across bridge", "m", "Length of the abutment included in the check, perpendicular to traffic")}
+          {foundation === "spread" && field("width", "B — Footing width along bridge", "m", "Measure horizontally from the toe edge to the heel edge")}
+          {field("height", "H — Retained height used in the check", "m", "Measure vertically from footing or pile cap underside to backfill surface")}
+          {field("bearing", "x deck — Deck reaction offset", "m", "Measure horizontally from the toe to the line of action of the deck reaction")}
+          {field("centroid", "x concrete — Concrete centroid offset", "m", "Measure horizontally from the toe to the centre of gravity of the concrete included below")}
+          {field("brakeHeight", "z brake — Braking force height", "m", "Measure vertically from the base underside to the braking force line of action, typically at bearing level")}
+          {field("volume", "Concrete volume", "m³", "Include the stem and base concrete counted in the abutment self-weight over L")}
+          {field("concrete", "Concrete unit weight", "kN/m³", "Typically 25 kN/m³ for reinforced concrete")}
+        </div>
+        <h3 className="mb-2 mt-4 text-sm font-semibold">Backfill and approach surcharge</h3>
+        <div className="calc-fields">
+          {field("density", "γ — Backfill unit weight", "kN/m³", "Use the design value for the retained soil from the geotechnical report")}
+          {field("ka", "Kₐ — Active earth pressure coefficient", undefined, "Use the value for the adopted backfill and wall conditions")}
+          {field("surchargeKpa", "q — Traffic surcharge on approach", "kPa", "Enter the uniform vertical surcharge on the backfill surface. The tool applies Kₐ to obtain lateral pressure.")}
         </div>
         <p className="answer-note">Earth thrust {fmt(earth, 1)} kN at H/3 · Surcharge thrust {fmt(surcharge, 1)} kN at H/2 · Abutment weight {fmt(selfWeight, 1)} kN. All unfactored.</p>
       </Card>
@@ -182,7 +211,6 @@ function AbutmentForm({ saved, seat, persist }: { saved: SavedAbutment | null; s
             <option value="piles">Pile cap on piles</option>
           </Select>
           {foundation === "spread" ? <>
-            {field("width", "Footing width in direction of traffic B", "m")}
             {field("friction", "Base friction coefficient", undefined, "Design value, tan δ")}
             {field("slsLimit", "SLS allowable bearing pressure", "kPa", "From the geotechnical report")}
             {field("ultimate", "Ultimate geotechnical bearing capacity", "kPa")}
