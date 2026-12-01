@@ -77,7 +77,7 @@ console.log('Additional WLL factor, unchanged load effects, legacy cases and lar
 // Top flange continuously restrained (deck clamped) must be confirmed and described before it calculates.
 const restrained={...B.defaults(),capBasis:'section',o:0,gG:1,gQ:1,loads:[{type:'udl',mass:196/B.g,width:5,center:3.95},{type:'udl',mass:98/B.g,width:2.5,center:3.95},{type:'udl',mass:59/B.g,width:1,center:3.95}]};
 assert.ok(B.calculate(restrained).errors.some(e=>e.startsWith('Top flange restraint')));
-assert.ok(B.calculate({...restrained,restraintConfirmed:true,restraintDetail:'   '}).errors.length);
+assert.equal(B.calculate({...restrained,restraintConfirmed:true,restraintDetail:''}).errors.length,0);
 assert.ok(B.calculate({...restrained,restraintConfirmed:false,restraintDetail:'Clamps at 600'}).errors.length);
 const tedds=B.calculate({...restrained,...clamped});
 assert.equal(tedds.errors.length,0);

@@ -82,8 +82,8 @@ function validate(s){
  if(s.catalogueId&&s.catalogueId!=='custom'&&!sections.some(p=>p.id===s.catalogueId))e.push('Unknown UB section.');
  if(s.capBasis==='ltb'&&(!Number.isFinite(s.effectiveLength)||s.effectiveLength<=0))e.push('Effective buckling length must be greater than zero.');
  if(s.capBasis==='ltb'&&(!s.catalogueId||s.catalogueId==='custom'))e.push('Automatic buckling screening requires a catalogue UB.');
- // Continuous top flange restraint removes the buckling check entirely, so it must be positively confirmed and described.
- if(s.capBasis==='section'&&(s.restraintConfirmed!==true||!String(s.restraintDetail??'').trim()))e.push('Top flange restraint: tick the confirmation and describe how the deck is clamped to the top flange.');const positive=['L','mass','E','G','I','As','Z','Mcap','Vcap','dynamic','gG','gQ','defRatio','stiffness'];
+ // Continuous top flange restraint removes the buckling check entirely, so it must be positively confirmed. The detail note is optional.
+ if(s.capBasis==='section'&&s.restraintConfirmed!==true)e.push('Top flange restraint: tick the confirmation that the deck is clamped to the top flange.');const positive=['L','mass','E','G','I','As','Z','Mcap','Vcap','dynamic','gG','gQ','defRatio','stiffness'];
  for(const k of positive)if(!Number.isFinite(s[k])||s[k]<=0)e.push(k+' must be greater than zero.');
  if(!Number.isFinite(s.o)||s.o<0)e.push('End overhang must be zero or positive.');
  if(Number.isFinite(s.angle)&&s.angle>0&&(s.capBasis==='verified'||!s.catalogueId||s.catalogueId==='custom')&&!(Number.isFinite(s.Ncap)&&s.Ncap>0))e.push('Inclined slings put the beam in compression: enter the design compression capacity φNc per beam.');
