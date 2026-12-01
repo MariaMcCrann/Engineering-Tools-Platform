@@ -130,3 +130,24 @@ console.log('Top flange restrained basis: confirmation required and supplied Ted
  assert.ok(B.calculate({...d,angle:20}).warnings.some(w=>w.includes('lug eccentricity')));
  assert.equal(d.effectiveLength,11.06);}
 console.log('Dynamic self-weight, bending-shear interaction (Tedds 0.972/0.264), compression capacity, inclined-sling interaction and warnings passed.');
+
+// Lug eccentricity: inward sling force at the pin, e = d/2 + pin height above the centroid,
+// adds a uniform sagging moment N* x e between the lugs, no shear, and Me L^2 / 8EI of deflection.
+{const base={...B.defaults(),...clamped,capBasis:'section',o:0,dynamic:1,gG:1,gQ:1,loads:[{type:'point',mass:20,width:0,center:3.95}]};
+ const st=B.resolveState(base);near(st.depth,453.8);
+ const flat=B.calculate({...base,lugHeight:0,angle:0}).beams[0],vert=B.calculate({...base,angle:0}).beams[0];
+ near(vert.Me,0);near(vert.u.maxM,flat.u.maxM);near(vert.v.maxD,flat.v.maxD);
+ const inc=B.calculate({...base,angle:30}).beams[0];
+ const N=Math.max(inc.u.RA,inc.u.RB)*Math.tan(Math.PI/6);near(inc.e,(453.8/2+90)/1000);near(inc.Me,N*0.3169);
+ near(inc.u.maxM,vert.u.maxM+inc.Me,1e-6);near(inc.u.maxV,vert.u.maxV,1e-9);
+ const EI=200000*1000*st.I*1e-12,Ns=Math.max(inc.v.RA,inc.v.RB)*Math.tan(Math.PI/6),MeS=Ns*0.3169;
+ near(inc.v.maxD,vert.v.maxD+1000*MeS*7.9**2/(8*EI),0.05);
+ // Pin height 0 still has d/2 of eccentricity; a higher pin gives more moment.
+ near(B.calculate({...base,angle:30,lugHeight:0}).beams[0].e,0.4538/2);
+ assert.ok(B.calculate({...base,angle:30,lugHeight:200}).beams[0].Me>inc.Me);
+ // Custom sections use the entered depth; validation.
+ const cust={...base,catalogueId:'custom',Mcap:399.33,Vcap:625.16,Ncap:1500,angle:30,depth:600};near(B.calculate(cust).beams[0].e,(300+90)/1000);
+ assert.ok(B.calculate({...cust,depth:0}).errors.length);assert.equal(B.calculate({...cust,depth:0,angle:0}).errors.length,0);
+ assert.ok(B.calculate({...base,lugHeight:-5}).errors.length);
+ assert.ok(B.calculate({...base,angle:30}).warnings.some(w=>w.includes('90 mm above the top flange')&&w.includes('317 mm')));}
+console.log('Lug eccentricity moment, deflection, depth and validation checks passed.');

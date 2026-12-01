@@ -47,7 +47,7 @@ function sectionState(s,id){
  // Minor axis: the clamped deck restrains the top flange in the 'section' basis; otherwise use Le.
  const ay=s.capBasis==='ltb'?columnFactor(s.effectiveLength*1000,Math.sqrt(p.Iy/c.Ag),c.kf,fyc):null;
  const compression={...c,phiNcx:ax*c.phiNs,phiNcy:ay===null?null:ay*c.phiNs};
- return {...s,catalogueId:id,section:p.name,mass:p.mass,I:p.I,Z:p.Z,As:p.d*p.tw,compression,
+ return {...s,catalogueId:id,section:p.name,mass:p.mass,depth:p.d,I:p.I,Z:p.Z,As:p.d*p.tw,compression,
   Mcap:s.capBasis==='verified'?s.Mcap:Mcap,Vcap:s.capBasis==='verified'?s.Vcap:Vcap,
   sectionM,Mo,reduction,sectionData:p};
 }
@@ -74,7 +74,7 @@ function suggestSection(s){
  }
  return {reason:'No larger UB in this catalogue meets the calculated WLL screening for these inputs. Review the lifting arrangement or obtain a separately designed lifting system.'};
 }
-const defaults=()=>({catalogueId:'460UB67.1',effectiveLength:11.06,Ncap:0,wllFactor:1.5,restraintConfirmed:false,restraintDetail:'',project:'Bridge deck lift',number:'',designer:'Maria',section:'460 UB 67.1',L:7.9,o:0.3,mass:67.1,E:200000,G:80000,I:295800000,As:3859,Z:1303000,Mcap:399.33,Vcap:625.16,capBasis:'ltb',share:50,n:2,dynamic:1,gG:1.2,gQ:1.5,defRatio:250,stiffness:1,angle:0,loads:[{type:'udl',mass:27.3,width:7.5,center:3.95}]});
+const defaults=()=>({catalogueId:'460UB67.1',effectiveLength:11.06,Ncap:0,depth:453.8,lugHeight:90,wllFactor:1.5,restraintConfirmed:false,restraintDetail:'',project:'Bridge deck lift',number:'',designer:'Maria',section:'460 UB 67.1',L:7.9,o:0.3,mass:67.1,E:200000,G:80000,I:295800000,As:3859,Z:1303000,Mcap:399.33,Vcap:625.16,capBasis:'ltb',share:50,n:2,dynamic:1,gG:1.2,gQ:1.5,defRatio:250,stiffness:1,angle:0,loads:[{type:'udl',mass:27.3,width:7.5,center:3.95}]});
 function validate(s){
  let e=[];
  if(!Number.isFinite(s.wllFactor??1.5)||(s.wllFactor??1.5)<1)e.push('WLL calculation factor must be at least 1.0.');
@@ -86,6 +86,8 @@ function validate(s){
  if(s.capBasis==='section'&&s.restraintConfirmed!==true)e.push('Top flange restraint: tick the confirmation that the deck is clamped to the top flange.');const positive=['L','mass','E','G','I','As','Z','Mcap','Vcap','dynamic','gG','gQ','defRatio','stiffness'];
  for(const k of positive)if(!Number.isFinite(s[k])||s[k]<=0)e.push(k+' must be greater than zero.');
  if(!Number.isFinite(s.o)||s.o<0)e.push('End overhang must be zero or positive.');
+ if(!Number.isFinite(s.lugHeight)||s.lugHeight<0)e.push('Lug pin height above the top flange must be zero or positive.');
+ if(Number.isFinite(s.angle)&&s.angle>0&&!(Number.isFinite(s.depth)&&s.depth>0))e.push('Section depth must be greater than zero for the lug eccentricity check.');
  if(Number.isFinite(s.angle)&&s.angle>0&&(s.capBasis==='verified'||!s.catalogueId||s.catalogueId==='custom')&&!(Number.isFinite(s.Ncap)&&s.Ncap>0))e.push('Inclined slings put the beam in compression: enter the design compression capacity φNc per beam.');
  if(![1,2].includes(s.n))e.push('Select one or two beams.');
  if(!Number.isFinite(s.share)||s.share<=0||s.share>=100)e.push('Beam 1 share must be between 0 and 100%.');
@@ -101,18 +103,23 @@ function response(s,share,scale=1,strength=true){
  for(const l of s.loads){let P=l.mass*g*share*scale*qf;if(l.type==='point')points.push({x:l.center,P});else udls.push({a:l.center-l.width/2,b:l.center+l.width/2,q:P/l.width});}
  let total=0,mom=0;udls.forEach(l=>{let w=l.q*(l.b-l.a);total+=w;mom+=w*(l.a+l.b)/2;});points.forEach(l=>{total+=l.P;mom+=l.P*l.x;});
  const RB=mom/L,RA=total-RB;
+ // Inclined slings: the inward sling force acts at the lug pin, e above the centroid, giving a
+ // uniform sagging moment N* x e between the lugs (no shear). Zero for vertical slings.
+ const N=s.angle>0?Math.max(RA,RB)*Math.tan(s.angle*Math.PI/180):0,e=N>0?(s.depth/2+s.lugHeight)/1000:0,Me=N*e;
  function V(x){return RA*(x>=0?1:0)+RB*(x>=L?1:0)-udls.reduce((v,l)=>v+l.q*(pos(x-l.a,1)-pos(x-l.b,1)),0)-points.reduce((v,l)=>v+l.P*(x>=l.x?1:0),0);}
- function M(x){return RA*pos(x,1)+RB*pos(x-L,1)-udls.reduce((v,l)=>v+l.q*(pos(x-l.a,2)-pos(x-l.b,2))/2,0)-points.reduce((v,l)=>v+l.P*pos(x-l.x,1),0);}
- function F(x){return RA*pos(x,3)/6+RB*pos(x-L,3)/6-udls.reduce((v,l)=>v+l.q*(pos(x-l.a,4)-pos(x-l.b,4))/24,0)-points.reduce((v,l)=>v+l.P*pos(x-l.x,3)/6,0);}
- const EI=s.E*1000*s.I*1e-12*s.stiffness,GA=s.G*1000*s.As*1e-6,fl=(F(L)-F(0))/L,ml=(M(L)-M(0))/L;
- function d(x){return (-(F(x)-F(0)-fl*x)/EI+(M(x)-M(0)-ml*x)/GA)*1000;}
+ function M0(x){return RA*pos(x,1)+RB*pos(x-L,1)-udls.reduce((v,l)=>v+l.q*(pos(x-l.a,2)-pos(x-l.b,2))/2,0)-points.reduce((v,l)=>v+l.P*pos(x-l.x,1),0);}
+ function M(x){return M0(x)+(x>=0&&x<=L?Me:0);}
+ function F(x){return RA*pos(x,3)/6+RB*pos(x-L,3)/6-udls.reduce((v,l)=>v+l.q*(pos(x-l.a,4)-pos(x-l.b,4))/24,0)-points.reduce((v,l)=>v+l.P*pos(x-l.x,3)/6,0)+Me*(pos(x,2)-pos(x-L,2))/2;}
+ const EI=s.E*1000*s.I*1e-12*s.stiffness,GA=s.G*1000*s.As*1e-6,fl=(F(L)-F(0))/L,ml=(M0(L)-M0(0))/L;
+ // Shear deformation follows V only, so it uses the moment without the uniform eccentricity part.
+ function d(x){return (-(F(x)-F(0)-fl*x)/EI+(M0(x)-M0(0)-ml*x)/GA)*1000;}
  const breaks=[-o,0,L,L+o,...points.map(p=>p.x),...udls.flatMap(l=>[l.a,l.b])].filter(x=>x>=-o&&x<=L+o).sort((a,b)=>a-b).filter((x,i,a)=>i===0||Math.abs(x-a[i-1])>1e-9);
  let critical=[...breaks];
  for(let i=0;i<breaks.length-1;i++){let a=breaks[i],b=breaks[i+1],eps=Math.min(1e-7,(b-a)/100),v1=V(a+eps),v2=V(b-eps);if(v1*v2<0)critical.push(a+eps+(b-a-2*eps)*v1/(v1-v2));}
  let maxM=0,xM=0,maxV=0,maxD=0,xD=0;
  for(const x of critical){let m=Math.abs(M(x));if(m>maxM){maxM=m;xM=x;}for(const xx of [x-1e-8,x+1e-8]){if(xx>=-o&&xx<=L+o)maxV=Math.max(maxV,Math.abs(V(xx)));}}
  const samples=[];for(let i=0;i<=500;i++){let x=-o+(L+2*o)*i/500;let dd=d(x);if(Math.abs(dd)>maxD){maxD=Math.abs(dd);xD=x;}samples.push({x,M:M(x),V:V(x),d:dd});}
- return {RA,RB,maxM,xM,maxV,maxD,xD,samples,total,V,M,critical};
+ return {RA,RB,maxM,xM,maxV,maxD,xD,samples,total,V,M,critical,N,e,Me};
 }
 function calculate(s,scale=1){
  let errors=validate(s);if(errors.length)return {errors};
@@ -125,12 +132,12 @@ function calculate(s,scale=1){
   for(const x of xs){const m=Math.abs(u.M(x)),f=m<=0.75*phiMs?1:Math.max(0,2.2-1.6*m/phiMs),vv=Math.abs(u.V(x));uv=Math.max(uv,f>0?vv/(s.Vcap*f):vv>0?1e9:0);}
   // Inclined slings: uniform compression between the lugs, AS 4100 Section 8 linear interaction
   // (section 8.3, in-plane 8.4.2.2 and out-of-plane 8.4.4.1 simplified forms).
-  const N=Math.max(u.RA,u.RB)*Math.tan(r);let uc=0,combined=null;
+  const N=u.N;let uc=0,combined=null;
   if(N>0){
    if(userN){uc=N/s.Ncap+u.maxM/s.Mcap;combined={N,basis:'user',phiNc:s.Ncap};}
    else{const c=s.compression,parts=[N/c.phiNs+u.maxM/phiMs,N/c.phiNcx+u.maxM/phiMs];if(c.phiNcy!==null)parts.push(N/c.phiNcy+u.maxM/s.Mcap);uc=Math.max(...parts);combined={N,basis:'catalogue',phiNs:c.phiNs,phiNcx:c.phiNcx,phiNcy:c.phiNcy};}
   }
-  return {name:'Beam '+(i+1),share,u,v,um:u.maxM/s.Mcap,uv,ud:v.maxD/(s.L*1000/s.defRatio),uc,combined,sling:Math.max(u.RA,u.RB)/Math.cos(r),slingService:Math.max(v.RA,v.RB)/Math.cos(r),H:N,stress:u.maxM*1e6/s.Z};});
+  return {name:'Beam '+(i+1),share,u,v,um:u.maxM/s.Mcap,uv,ud:v.maxD/(s.L*1000/s.defRatio),uc,combined,Me:u.Me,e:u.e,sling:Math.max(u.RA,u.RB)/Math.cos(r),slingService:Math.max(v.RA,v.RB)/Math.cos(r),H:N,stress:u.maxM*1e6/s.Z};});
  let ratios=[Math.max(...beams.map(b=>b.um)),Math.max(...beams.map(b=>b.uv)),Math.max(...beams.map(b=>b.ud)),Math.max(...beams.map(b=>b.uc))];
  let index=ratios.indexOf(Math.max(...ratios));
  return {errors:[],warnings:warnings(s),beams,ratios,governing:['Bending','Shear','Deflection','Combined compression and bending'][index],ratio:ratios[index],payload:s.loads.reduce((v,l)=>v+l.mass,0)*scale,tare:s.mass*(s.L+2*s.o)*s.n/1000};
@@ -142,7 +149,7 @@ function warnings(s){
   else if(s.effectiveLength<1.4*s.L-1e-6)w.push('Lₑ is less than 1.4 × lug spacing ('+(1.4*s.L).toFixed(2)+' m). If the payload bears on the top flange (deck resting on the beams), AS 4100 Table 5.6.3 load height factor kl = 1.4 applies. Twist restraint at the lugs (kt) also needs checking.');
  }
  if(s.dynamic<1.05&&s.gQ>1)w.push('Dynamic factor is 1.0: no allowance for hoisting dynamics. Use a value for the crane and hoisting class (AS 1418.1), or justify 1.0.');
- if(s.angle>0)w.push('Inclined slings: compression is combined with bending, but the moment from the sling line sitting above the beam centroid (lug eccentricity) is not included.');
+ if(s.angle>0)w.push('Inclined slings: lug eccentricity is included with the lug pin '+s.lugHeight+' mm above the top flange ('+(s.depth/2+s.lugHeight).toFixed(0)+' mm above the beam centroid). Check this matches the lugs and that the slings run in the plane of the beam.');
  return w;
 }
 function ceiling(s){
