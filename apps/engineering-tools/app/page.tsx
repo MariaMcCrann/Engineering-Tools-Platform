@@ -15,6 +15,7 @@ import { BankSeatTool } from "./BankSeatTool";
 import { AbutmentStability } from "./AbutmentStability";
 import { openToolEvent } from "./bank-seat-transfer";
 import { LiftingBeamTool } from "./LiftingBeamTool";
+import { LiftingLugTool } from "./LiftingLugTool";
 import { HeadlossTool } from "./HeadlossTool";
 import { PipeSizingTool, PipelineHglTool } from "./pipeline-tools";
 import { RockProtectionTool } from "./RockProtectionTool";
@@ -36,7 +37,7 @@ import { SavedProjectsPanel, SaveProjectControl, CalculationTemplatesPanel, Save
 
 import { captureProjectInputs, restoreProjectInputs } from "./project-inputs";
 
-type ViewKey = "blinding-slab" | "abutment-foundations" | "bank-seat" | "lifting-beams" | "design-review" | "design-checklist" | "tools" | "saved-projects" | "templates" | "rorb" | "rational" | "channel" | "storage" | "overland" | "rising" | "gsdm" | "spillway" | "culvert" | "headloss" | "pipe-sizing" | "pipeline-hgl" | "rock-protection" | "headwall-concrete" | "base-slab-concrete" | "broad-crested-weir" | "drowned-sluice-gate" | "thrust-at-bends" | "buried-flexible-pipe" | "v-notch-weir" | "pit-surge" | "pump-duty-point" | "cantilever-wall" | "sediment-pond" | "regulator-design" | "pipeline-pump-sizing" | "proposal" | "site-intelligence";
+type ViewKey = "blinding-slab" | "abutment-foundations" | "bank-seat" | "lifting-beams" | "lifting-lugs" | "design-review" | "design-checklist" | "tools" | "saved-projects" | "templates" | "rorb" | "rational" | "channel" | "storage" | "overland" | "rising" | "gsdm" | "spillway" | "culvert" | "headloss" | "pipe-sizing" | "pipeline-hgl" | "rock-protection" | "headwall-concrete" | "base-slab-concrete" | "broad-crested-weir" | "drowned-sluice-gate" | "thrust-at-bends" | "buried-flexible-pipe" | "v-notch-weir" | "pit-surge" | "pump-duty-point" | "cantilever-wall" | "sediment-pond" | "regulator-design" | "pipeline-pump-sizing" | "proposal" | "site-intelligence";
 type ToolEntry = DashboardTool & { view: Exclude<ViewKey, "tools" | "saved-projects" | "templates"> };
 
 const TOOL_CATEGORIES: DashboardCategory[] = [
@@ -66,6 +67,7 @@ const TOOL_CATEGORIES: DashboardCategory[] = [
   ]},
   { key: "structures", label: "Structures", description: "Concrete headwalls, slabs and structural checks.", icon: "▥", tools: [
     { view: "lifting-beams", icon: "LB", label: "Lifting Beams", desc: "Bridge lifting beam actions, deflection, sling forces and directly calculated load envelopes. Preliminary member checks.", badge: "New" },
+    { view: "lifting-lugs", icon: "LL", label: "Lifting Lugs", desc: "Top and bottom lifting beam lugs to AS 4100 with AS 4991 factors: plate, pin or shackle, welds, bolted base plate, local and overall beam checks.", badge: "New" },
     { view: "blinding-slab", icon: "BL", label: "Blinding Slab", desc: "Size blinding concrete for footing load spread and soil bearing." },
     { view: "abutment-foundations", icon: "AF", label: "Abutment and Foundations", desc: "Check abutment stability, spread footing contact and pile axial demands." },
     { view: "bank-seat", icon: "BS", label: "Bridge Bank Seat", desc: "Calculate deck and moving traffic reactions and check local bearing demand." },
@@ -157,7 +159,7 @@ export default function Home() {
       const next = [...savedProjects, project];
       persistSavedProjects(next);
       setSavedProjects(next);
-    }} supportedTools={TOOL_CATEGORIES.flatMap(c=>c.tools).filter(t=>!t.disabled&&!t.externalUrl&&t.view!=="design-review"&&t.view!=="lifting-beams").map(t=>t.view)} onDelete={deleteProject} onBack={() => setView("tools")}/>
+    }} supportedTools={TOOL_CATEGORIES.flatMap(c=>c.tools).filter(t=>!t.disabled&&!t.externalUrl&&t.view!=="design-review"&&t.view!=="lifting-beams"&&t.view!=="lifting-lugs").map(t=>t.view)} onDelete={deleteProject} onBack={() => setView("tools")}/>
     : view === "design-review" ? <DesignReviewTool/>
     : view === "design-checklist" ? <>{toolHeader("Design Checklist", "design-checklist")}<DesignChecklistTool/></>
     : view === "templates" ? <CalculationTemplatesPanel onOpen={(v) => setView(v as ViewKey)} onBack={() => setView("tools")}/>
@@ -171,6 +173,7 @@ export default function Home() {
     : view === "pipeline-hgl" ? <>{toolHeader("Pipeline HGL", "pipeline-hgl")}<PipelineHglTool/></>
     : view === "rock-protection" ? <>{toolHeader("Rock Protection / Riprap", "rock-protection")}<RockProtectionTool/></>
     : view === "lifting-beams" ? <><header className="hub-header"><span>Lifting Beams</span><a href="/lifting-beams" target="_blank" rel="noopener noreferrer">Open full page</a></header><LiftingBeamTool/></>
+    : view === "lifting-lugs" ? <><header className="hub-header"><span>Lifting Lugs</span><a href="/lifting-lugs" target="_blank" rel="noopener noreferrer">Open full page</a></header><LiftingLugTool/></>
     : view === "blinding-slab" ? <>{toolHeader("Blinding Slab", "blinding-slab")}<BlindingSlabTool /></>
     : view === "abutment-foundations" ? <>{toolHeader("Abutment and Foundations", "abutment-foundations")}<AbutmentStability /></>
     : view === "bank-seat" ? <>{toolHeader("Bridge Bank Seat", "bank-seat")}<BankSeatTool/></>
