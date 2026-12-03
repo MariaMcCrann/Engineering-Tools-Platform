@@ -9,3 +9,5 @@ label.check{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var
 label.check input{width:16px;height:16px;flex:0 0 16px;margin:2px 0 0;padding:0}
 
 #warnings{border:1px solid #d9a441;background:#fff8e6;padding:16px 20px;color:#7a5410;font-size:12px;border-radius:5px;margin-bottom:20px;line-height:1.7}
+.link-button{background:none;border:0;padding:4px 0 0;color:#197969;font:inherit;font-size:.8rem;text-decoration:underline;cursor:pointer}
+.link-button[hidden]{display:none}

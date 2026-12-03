@@ -74,7 +74,7 @@ function suggestSection(s){
  }
  return {reason:'No larger UB in this catalogue meets the calculated WLL screening for these inputs. Review the lifting arrangement or obtain a separately designed lifting system.'};
 }
-const defaults=()=>({catalogueId:'460UB67.1',effectiveLength:11.06,Ncap:0,depth:453.8,lugHeight:90,wllFactor:1.5,restraintConfirmed:false,restraintDetail:'',project:'Bridge deck lift',number:'',designer:'Maria',section:'460 UB 67.1',L:7.9,o:0.3,mass:67.1,E:200000,G:80000,I:295800000,As:3859,Z:1303000,Mcap:399.33,Vcap:625.16,capBasis:'ltb',share:50,n:2,dynamic:1,gG:1.2,gQ:1.5,defRatio:250,stiffness:1,angle:0,loads:[{type:'udl',mass:27.3,width:7.5,center:3.95}]});
+const defaults=()=>({catalogueId:'460UB67.1',effectiveLength:11.06,effectiveLengthManual:false,leEnds:'FF',klPos:'top',kr:1,Ncap:0,depth:453.8,lugHeight:90,wllFactor:1.5,restraintConfirmed:false,restraintDetail:'',project:'Bridge deck lift',number:'',designer:'Maria',section:'460 UB 67.1',L:7.9,o:0.3,mass:67.1,E:200000,G:80000,I:295800000,As:3859,Z:1303000,Mcap:399.33,Vcap:625.16,capBasis:'ltb',share:50,n:2,dynamic:1,gG:1.2,gQ:1.5,defRatio:250,stiffness:1,angle:0,loads:[{type:'udl',mass:27.3,width:7.5,center:3.95}]});
 function validate(s){
  let e=[];
  if(!Number.isFinite(s.wllFactor??1.5)||(s.wllFactor??1.5)<1)e.push('WLL calculation factor must be at least 1.0.');
@@ -142,11 +142,24 @@ function calculate(s,scale=1){
  let index=ratios.indexOf(Math.max(...ratios));
  return {errors:[],warnings:warnings(s),beams,ratios,governing:['Bending','Shear','Deflection','Combined compression and bending'][index],ratio:ratios[index],payload:s.loads.reduce((v,l)=>v+l.mass,0)*scale,tare:s.mass*(s.L+2*s.o)*s.n/1000};
 }
+// AS 4100 cl 5.6.3: Le = kt kl kr l. kt from Table 5.6.3(1) (nw = 1), kl Table 5.6.3(2), kr Table 5.6.3(3).
+function leFactors(s){
+ const p=sections.find(q=>q.id===s.catalogueId),l=s.L*1000;
+ let kt=1;
+ if(p&&l>0&&s.leEnds!=='FF'){const x=((p.d-2*p.tf)/l)*(p.tf/(2*p.tw))**3;kt=1+(s.leEnds==='PP'?2:1)*x;}
+ const kl=s.klPos==='top'?1.4:1.0,kr=[1,0.85,0.7].includes(Number(s.kr))?Number(s.kr):1;
+ return {kt,kl,kr,l:s.L,le:kt*kl*kr*s.L};
+}
 function warnings(s){
  const w=[];
  if(s.capBasis==='ltb'){
-  if(s.effectiveLength<s.L-1e-9)w.push('Effective length Lₑ = '+s.effectiveLength+' m is shorter than the lug spacing ('+s.L+' m). That needs proven intermediate restraints to the compression (top) flange. If the deck is clamped to the top flange, use the restrained basis instead.');
-  else if(s.effectiveLength<1.4*s.L-1e-6)w.push('Lₑ is less than 1.4 × lug spacing ('+(1.4*s.L).toFixed(2)+' m). If the payload bears on the top flange (deck resting on the beams), AS 4100 Table 5.6.3 load height factor kl = 1.4 applies. Twist restraint at the lugs (kt) also needs checking.');
+ const f=leFactors(s);
+  if(s.effectiveLength<f.le-1e-3){
+   if(s.effectiveLength<s.L-1e-9)w.push('Effective length Lₑ = '+s.effectiveLength+' m is shorter than the lug spacing ('+s.L+' m) and shorter than kt × kl × kr × l = '+f.le.toFixed(2)+' m. That needs proven intermediate restraints to the compression (top) flange. If the deck is clamped to the top flange, use the restrained basis instead.');
+   else w.push('Lₑ = '+s.effectiveLength+' m is less than kt × kl × kr × l = '+f.le.toFixed(2)+' m for the selected factors'+(s.klPos==='top'?' (deck on the top flange, so AS 4100 Table 5.6.3 load height factor kl = 1.4 applies)':'')+'. Justify the entered value or reset it to the calculated one.');
+  }
+  if(f.kr<1)w.push('kr = '+f.kr+' assumes the lug detail stops the flanges rotating in plan. Ordinary lugs do not; confirm the detail or use kr = 1.0.');
+  if(s.klPos!=='top')w.push('Load height factor kl = 1.0 assumes the deck load is applied at or below the shear centre (hung from or bearing on the bottom flange). If the deck rests on the top flange, kl = 1.4.');
  }
  if(s.dynamic<1.05&&s.gQ>1)w.push('Dynamic factor is 1.0: no allowance for hoisting dynamics. Use a value for the crane and hoisting class (AS 1418.1), or justify 1.0.');
  if(s.angle>0)w.push('Inclined slings: lug eccentricity is included with the lug pin '+s.lugHeight+' mm above the top flange ('+(s.depth/2+s.lugHeight).toFixed(0)+' mm above the beam centroid). Check this matches the lugs and that the slings run in the plane of the beam.');
@@ -161,5 +174,5 @@ function ceiling(s){
  const r=calculate(s,low);return {mass:base*low,governing:r.governing};
 }
 function envelope(s,widths){return widths.map(width=>{let state={...s,loads:[{type:'udl',mass:1,width,center:s.L/2}]};let c=ceiling(state);return {width,...c};});}
-const api={compressionSection,columnFactor,warnings,sections,sectionSource,sectionState,resolveState,comparison,suggestSection,g,defaults,validate,response,calculate,ceiling,envelope};if(typeof module!=='undefined')module.exports=api;else root.BeamEngine=api;
+const api={leFactors,compressionSection,columnFactor,warnings,sections,sectionSource,sectionState,resolveState,comparison,suggestSection,g,defaults,validate,response,calculate,ceiling,envelope};if(typeof module!=='undefined')module.exports=api;else root.BeamEngine=api;
 })(typeof window!=='undefined'?window:globalThis);

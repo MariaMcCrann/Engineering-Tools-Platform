@@ -151,3 +151,16 @@ console.log('Dynamic self-weight, bending-shear interaction (Tedds 0.972/0.264),
  assert.ok(B.calculate({...base,lugHeight:-5}).errors.length);
  assert.ok(B.calculate({...base,angle:30}).warnings.some(w=>w.includes('90 mm above the top flange')&&w.includes('317 mm')));}
 console.log('Lug eccentricity moment, deflection, depth and validation checks passed.');
+
+// AS 4100 cl 5.6.3 effective length factors.
+{const assert=require('assert');const d={...B.defaults(),catalogueId:'610UB125',L:9.9};
+ const near=(a,b,t=1e-3)=>assert.ok(Math.abs(a-b)<t,a+' vs '+b);
+ near(B.leFactors(d).le,13.86);
+ near(B.leFactors({...d,klPos:'below'}).le,9.9);
+ const x=((611.6-2*19.6)/9900)*(19.6/(2*11.9))**3;
+ near(B.leFactors({...d,leEnds:'FP'}).kt,1+x,1e-9);
+ near(B.leFactors({...d,leEnds:'PP'}).kt,1+2*x,1e-9);
+ near(B.leFactors({...d,kr:0.7}).kr,0.7,1e-12);
+ near(B.leFactors({...d,kr:0.5}).kr,1,1e-12);
+ assert.ok(!B.calculate({...d,klPos:'below',kr:0.85,effectiveLength:B.leFactors({...d,klPos:'below',kr:0.85}).le}).warnings.some(w=>w.startsWith('Effective length')));
+ console.log('Effective length factors kt, kl, kr passed.');}
