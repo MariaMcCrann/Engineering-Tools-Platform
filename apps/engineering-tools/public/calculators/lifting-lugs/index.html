@@ -10,32 +10,34 @@
 /* VOICE work: a structural engineer's calc tool, checked by a second engineer
    IDEA a rigging tag and a fabrication drawing: yellow WLL tag up top, drawn lug with dimensions, calc sheet below
    PICTURE the live lug elevation + side view with force arrow, beside a large governing utilisation
-   COLOUR white paper, near-black ink, rigging yellow tag, red only for FAIL
+   COLOUR site palette: navy text, blue #2f73d8 accent on pale blue header, amber only for low margin, red only for FAIL
    TYPE Barlow Condensed (drawing title block) + Barlow
    LAYOUT laptop: inputs left, sticky drawing and results right; phone: title, drawing, results, inputs */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15181d,#ecebe6);--mut:light-dark(#5b616b,#a3a8b0);--line:light-dark(#d9dbe0,#2c3036);--pan:light-dark(#f5f5f2,#1a1d21);--y:#f2c200;--red:light-dark(#c8231a,#ff6b5e);--amb:light-dark(#a86b00,#f2c200);--stl:light-dark(#e9ebef,#2a2f36)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15181d,#ecebe6);--mut:light-dark(#5b616b,#a3a8b0);--line:light-dark(#d9dbe0,#2c3036);--pan:light-dark(#f5f5f2,#1a1d21);--y:#f2c200;--red:light-dark(#c8231a,#ff6b5e);--amb:light-dark(#a86b00,#f2c200);--stl:light-dark(#e9ebef,#2a2f36);--brand:#2f73d8;--navy:light-dark(#1c2e47,#dce6f5);--tagbg:light-dark(#eef4ff,#172235);--tagline:light-dark(#cfe0f4,#2c3d57)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1.05;margin:0}
+h1,h2,h3{color:var(--navy);font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1.05;margin:0}
 h1{font-size:clamp(32px,4.5vw,48px)}
 h2{font-size:28px;margin-bottom:12px}
 h3{font-size:20px;margin:18px 0 8px}
 .band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
-.tag{background:var(--y);color:#111}
+.tag{background:var(--tagbg);color:var(--navy);border-bottom:1px solid var(--tagline)}
+.tag p{color:light-dark(#6e8097,#a9b8cc)}
 .tag .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 32px;align-items:end}
 .tag p{margin:6px 0 0;max-width:60ch}
 .proj{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px;margin-top:16px}
 .proj label{font-size:13px;font-weight:600}
-.proj input{background:#fff;color:#111;border-color:#111}
-.wllbox{border:3px solid #111;padding:8px 16px;text-align:center;font-family:"Barlow Condensed";min-width:150px}
+.proj label{color:var(--navy)}
+.proj input{background:var(--bg);border-color:light-dark(#c9d5e4,#3a4b63)}
+.wllbox{border:2px solid var(--brand);border-radius:10px;background:var(--bg);color:var(--navy);padding:8px 16px;text-align:center;font-family:"Barlow Condensed";min-width:150px}
 .wllbox b{display:block;font-size:52px;line-height:1}
 .wllbox span{font-size:15px;font-weight:600}
 label{display:block;font-size:14px;color:var(--mut);margin-bottom:3px}
 input,select{font:16px Barlow,sans-serif;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
-input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--y);outline-offset:1px}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--brand);outline-offset:1px}
 input[readonly]{background:var(--pan);color:var(--mut)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px}
 .u{font-size:13px;color:var(--mut)}
@@ -45,9 +47,9 @@ legend{font-family:"Barlow Condensed";font-weight:700;font-size:20px;padding:0 8
 .fig{position:relative;min-height:300px;background:var(--pan);border-radius:6px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{font:14px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--pan);stroke-width:4px}
-.seg{display:flex;gap:0;border:2px solid var(--ink);border-radius:6px;width:max-content;max-width:100%;overflow:hidden;margin-bottom:18px}
+.seg{display:flex;gap:0;border:2px solid var(--navy);border-radius:6px;width:max-content;max-width:100%;overflow:hidden;margin-bottom:18px}
 .seg button{font:600 17px Barlow;min-height:44px;padding:8px 22px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button[aria-pressed=true]{background:var(--navy);color:var(--bg)}
 .lug{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:28px;align-items:start}
 .side{position:sticky;top:12px}
 #lugfig{min-height:360px}
@@ -79,7 +81,7 @@ tr.grp td{font:700 17px "Barlow Condensed";padding-top:16px;border-bottom:1px so
 .res{font-weight:700}.res.fail{color:var(--red)}
 .btns{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
 .btn{font:600 16px Barlow;min-height:44px;padding:8px 18px;border:2px solid var(--ink);border-radius:4px;background:var(--bg);color:var(--ink);cursor:pointer}
-.btn.pri{background:var(--ink);color:var(--bg)}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
 .btn:hover{background:var(--pan)}.btn.pri:hover{opacity:.88}
 textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,Menlo,monospace;padding:10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
 .note{font-size:15px;color:var(--mut);max-width:75ch}
@@ -355,7 +357,7 @@ function drawBeam(r){
  r.sup.forEach(([x,R])=>{o+=`<line x1="${X(x)}" y1="${by-8}" x2="${X(x)}" y2="${by-38}" stroke="var(--red)" stroke-width="3" marker-end="url(#ah2)"/><text x="${X(x)+6}" y="${by-28}">${f(R,0)} kN</text>`});
  o=o.replace("</defs>",`<marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--red)"/></marker></defs>`);
  const base=by+50+mh/2,sc=(mh/2)/mx,P=r.pts.map(([x,M])=>`${X(x)},${base+M*sc}`).join(" ");
- o+=`<polygon points="${X(-r.Lm/2)},${base} ${P} ${X(r.Lm/2)},${base}" fill="color-mix(in srgb,var(--y) 55%,transparent)" stroke="var(--ink)" stroke-width="1.5"/><line x1="${X(-r.Lm/2)}" y1="${base}" x2="${X(r.Lm/2)}" y2="${base}" stroke="var(--mut)"/>`;
+ o+=`<polygon points="${X(-r.Lm/2)},${base} ${P} ${X(r.Lm/2)},${base}" fill="color-mix(in srgb,var(--brand) 28%,transparent)" stroke="var(--ink)" stroke-width="1.5"/><line x1="${X(-r.Lm/2)}" y1="${base}" x2="${X(r.Lm/2)}" y2="${base}" stroke="var(--mut)"/>`;
  const yM=base+r.Mmax*sc;o+=`<text x="${Math.min(Math.max(X(r.xM),m+60),W-m-60)}" y="${r.Mmax<0?yM-8:yM+18}" text-anchor="middle">M* ${f(Math.abs(r.Mmax)/1e3,1)} kNm</text>`;
  o+=`<text x="${X(r.xs[0])}" y="${by+44}" text-anchor="middle">${f(r.Fv[0],0)} kN</text>`;
  s.innerHTML=o;
@@ -422,11 +424,11 @@ function drawRig(){
  const Bm=S.beam,XB=x=>(bx0+bx1)/2+x/(+Bm.L||1)*(bx1-bx0);const tl=L.top==="single"?[XB(0)]:[XB(-Bm.st/2),XB(Bm.st/2)];
  const hx=(bx0+bx1)/2;
  o+=`<path d="M${hx} ${hy-14} v8 a10 10 0 1 0 10 10" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
- tl.forEach(x=>{o+=`<line x1="${hx}" y1="${hy+18}" x2="${x}" y2="${by-14}" stroke="var(--mut)" stroke-width="2"/><path d="M${x-9} ${by} L${x-6} ${by-12} A7 7 0 0 1 ${x+6} ${by-12} L${x+9} ${by}Z" fill="var(--y)" stroke="var(--ink)"/>`});
+ tl.forEach(x=>{o+=`<line x1="${hx}" y1="${hy+18}" x2="${x}" y2="${by-14}" stroke="var(--mut)" stroke-width="2"/><path d="M${x-9} ${by} L${x-6} ${by-12} A7 7 0 0 1 ${x+6} ${by-12} L${x+9} ${by}Z" fill="var(--brand)" stroke="var(--ink)"/>`});
  const ly=H*0.8,lw=(bx1-bx0)*0.8,lx=(bx0+bx1)/2-lw/2;
  const bl=[...Array(nb)].map((_,i)=>nb===1?XB(0):XB(-Bm.sb/2+i*Bm.sb/(nb-1)));
  const off=Math.tan(Math.min(L.thb,60)*deg)*(ly-by-bh);
- bl.forEach((x,i)=>{const dx=nb===1?0:(i<nb/2?off:-off);o+=`<line x1="${x}" y1="${by+bh+12}" x2="${x+dx}" y2="${ly}" stroke="var(--mut)" stroke-width="2"/><path d="M${x-8} ${by+bh} L${x-5} ${by+bh+11} A6 6 0 0 0 ${x+5} ${by+bh+11} L${x+8} ${by+bh}Z" fill="var(--y)" stroke="var(--ink)"/>`});
+ bl.forEach((x,i)=>{const dx=nb===1?0:(i<nb/2?off:-off);o+=`<line x1="${x}" y1="${by+bh+12}" x2="${x+dx}" y2="${ly}" stroke="var(--mut)" stroke-width="2"/><path d="M${x-8} ${by+bh} L${x-5} ${by+bh+11} A6 6 0 0 0 ${x+5} ${by+bh+11} L${x+8} ${by+bh}Z" fill="var(--brand)" stroke="var(--ink)"/>`});
  o+=`<rect x="${lx}" y="${ly}" width="${lw}" height="${H*0.12}" fill="var(--stl)" stroke="var(--ink)"/>`;
  o+=`<text x="${(bx0+bx1)/2}" y="${ly+H*0.075}" text-anchor="middle">${f(L.wll,1)} t load</text>`;
  const short=W<420;
