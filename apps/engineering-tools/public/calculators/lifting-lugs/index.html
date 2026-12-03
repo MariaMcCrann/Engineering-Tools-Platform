@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lifting Beam Lug Designer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: a structural engineer's calc tool, checked by a second engineer
+   IDEA a rigging tag and a fabrication drawing: yellow WLL tag up top, drawn lug with dimensions, calc sheet below
+   PICTURE the live lug elevation + side view with force arrow, beside a large governing utilisation
+   COLOUR white paper, near-black ink, rigging yellow tag, red only for FAIL
+   TYPE Barlow Condensed (drawing title block) + Barlow
+   LAYOUT laptop: inputs left, sticky drawing and results right; phone: title, drawing, results, inputs */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15181d,#ecebe6);--mut:light-dark(#5b616b,#a3a8b0);--line:light-dark(#d9dbe0,#2c3036);--pan:light-dark(#f5f5f2,#1a1d21);--y:#f2c200;--red:light-dark(#c8231a,#ff6b5e);--amb:light-dark(#a86b00,#f2c200);--stl:light-dark(#e9ebef,#2a2f36)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4.5vw,48px)}
+h2{font-size:28px;margin-bottom:12px}
+h3{font-size:20px;margin:18px 0 8px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.tag{background:var(--y);color:#111}
+.tag .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 32px;align-items:end}
+.tag p{margin:6px 0 0;max-width:60ch}
+.proj{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px;margin-top:16px}
+.proj label{font-size:13px;font-weight:600}
+.proj input{background:#fff;color:#111;border-color:#111}
+.wllbox{border:3px solid #111;padding:8px 16px;text-align:center;font-family:"Barlow Condensed";min-width:150px}
+.wllbox b{display:block;font-size:52px;line-height:1}
+.wllbox span{font-size:15px;font-weight:600}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:3px}
+input,select{font:16px Barlow,sans-serif;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--y);outline-offset:1px}
+input[readonly]{background:var(--pan);color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px}
+.u{font-size:13px;color:var(--mut)}
+fieldset{border:0;border-top:2px solid var(--ink);padding:12px 0 18px;margin:0}
+legend{font-family:"Barlow Condensed";font-weight:700;font-size:20px;padding:0 8px 0 0}
+.loads{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
+.fig{position:relative;min-height:300px;background:var(--pan);border-radius:6px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:14px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--pan);stroke-width:4px}
+.seg{display:flex;gap:0;border:2px solid var(--ink);border-radius:6px;width:max-content;max-width:100%;overflow:hidden;margin-bottom:18px}
+.seg button{font:600 17px Barlow;min-height:44px;padding:8px 22px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lug{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:28px;align-items:start}
+.side{position:sticky;top:12px}
+#lugfig{min-height:360px}
+.verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.big{font:700 clamp(48px,7vw,72px)/1 "Barlow Condensed";font-variant-numeric:tabular-nums}
+.big.fail{color:var(--red)}
+.pill{display:inline-block;font:700 15px Barlow;padding:2px 10px;border-radius:3px;background:var(--ink);color:var(--bg)}
+.pill.fail{background:var(--red);color:#fff}.pill.warn{background:var(--y);color:#111}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:8px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.facts div{font-size:13px;color:var(--mut)}.facts b{display:block;font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bars{margin:10px 0}
+.bars h4{margin:12px 0 4px;font-size:14px;color:var(--mut);font-weight:600}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;font-size:14px;padding:3px 0}
+.bar i{display:block;height:12px;background:var(--stl);border-radius:2px;position:relative;overflow:hidden}
+.bar i s{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.bar i s.w{background:var(--y)}.bar i s.f{background:var(--red)}
+.bar b{text-align:right;font-variant-numeric:tabular-nums}
+.bar b.f{color:var(--red)}
+.msgs{list-style:none;padding:0;margin:10px 0}
+.msgs li{padding:8px 10px;border-left:4px solid var(--y);background:var(--pan);margin-bottom:6px;font-size:15px}
+.msgs li.err{border-color:var(--red)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mut);border-bottom:2px solid var(--ink)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.f{color:var(--mut);font-size:13px}
+tr.grp td{font:700 17px "Barlow Condensed";padding-top:16px;border-bottom:1px solid var(--ink)}
+.res{font-weight:700}.res.fail{color:var(--red)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.btn{font:600 16px Barlow;min-height:44px;padding:8px 18px;border:2px solid var(--ink);border-radius:4px;background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn:hover{background:var(--pan)}.btn.pri:hover{opacity:.88}
+textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,Menlo,monospace;padding:10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+.note{font-size:15px;color:var(--mut);max-width:75ch}
+.basis{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 32px}
+.basis p{margin:0 0 10px}
+#toast{min-height:1.5em;font-size:14px;color:var(--mut)}
+@media(max-width:900px){.lug,.loads{grid-template-columns:minmax(0,1fr)}.side{position:static;order:-1}}
+@media(max-width:600px){.tag .wrap{grid-template-columns:minmax(0,1fr)}.wllbox{justify-self:start}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left}.stack tr.grp td::before{content:none}.bar{grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 3em}}
+@media print{.btns,details,#toast{display:none}.side{position:static}.lug,.loads{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.band{padding:12px 0}.tag{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band tag">
+ <div class="wrap">
+  <div>
+   <h1>Lifting beam lug designer</h1>
+   <p>Top and bottom lugs to AS 4100 limit state capacities, with AS 4991 load factors. Pin or shackle, welds, bolted base plate and local beam checks.</p>
+   <div class="proj" id="proj"></div>
+  </div>
+  <div class="wllbox"><span>Beam WLL</span><b id="wllTag">6.0 t</b><span id="wllSub">2 bottom lugs</span></div>
+ </div>
+</header>
+
+<section class="band">
+ <div class="wrap">
+  <h2>Load and rigging</h2>
+  <div class="loads">
+   <div id="ldIn"></div>
+   <div><div class="fig" id="rigfig"><svg id="rig" role="img" aria-label="Lifting beam rigging sketch"></svg></div>
+   <p class="u" id="rigNote"></p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap">
+  <h2>Lifting beam</h2>
+  <p class="note" style="margin:-4px 0 14px">A quick check of the beam hanging from these lugs. For full beam design with catalogue section properties, deflection and load envelopes, use the <a href="/lifting-beams" target="_top">Lifting Beams tool</a>.</p>
+  <div class="lug">
+   <div id="bmIn"></div>
+   <div class="side" style="position:static">
+    <div class="fig" id="bmfig" style="min-height:280px"><svg id="bsv" role="img" aria-label="Beam loads and bending moment diagram"></svg></div>
+    <div class="verdict"><div class="big" id="bBig">0.00</div><div><span class="pill" id="bPill">OK</span><div id="bGov" style="margin-top:4px"></div></div></div>
+    <div class="facts" id="bFacts"></div>
+    <ul class="msgs" id="bMsgs"></ul>
+   </div>
+  </div>
+  <div class="scroll"><table class="stack" id="bcalc"><thead><tr><th>Check</th><th>Clause</th><th>Working</th><th>Demand</th><th>Capacity</th><th>Ratio</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap">
+  <div class="seg" role="group" aria-label="Lug to design"><button id="bTop" aria-pressed="true">Top lug</button><button id="bBot" aria-pressed="false">Bottom lug</button></div>
+  <div class="lug">
+   <div id="lugIn"></div>
+   <div class="side">
+    <div class="fig" id="lugfig"><svg id="lsv" role="img" aria-label="Lug elevation and side view"></svg></div>
+    <div class="verdict"><div class="big" id="vBig">0.00</div><div><span class="pill" id="vPill">OK</span><div id="vGov" style="margin-top:4px"></div></div></div>
+    <div class="facts" id="facts"></div>
+    <ul class="msgs" id="msgs"></ul>
+    <div class="bars" id="bars"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap">
+  <h2 id="calcH">Calculation: top lug</h2>
+  <div class="scroll"><table class="stack" id="calc"><thead><tr><th>Check</th><th>Clause</th><th>Working</th><th>Demand</th><th>Capacity</th><th>Ratio</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+  <div class="btns">
+   <button class="btn pri" id="cpSheet">Copy calc sheet (beam and both lugs)</button>
+   <button class="btn" id="cpJson">Copy inputs</button>
+   <button class="btn" id="print">Print</button>
+   <button class="btn" id="reset">Reset to example</button>
+   <button class="btn" id="undo" hidden>Undo reset</button>
+  </div>
+  <div id="toast" role="status"></div>
+  <details><summary>Load saved inputs</summary><p class="note">Paste inputs copied with "Copy inputs", then load. Inputs also stay in this browser between visits.</p><textarea id="jsonTa" aria-label="Saved inputs"></textarea><div class="btns"><button class="btn" id="ldJson">Load these inputs</button></div></details>
+ </div>
+</section>
+
+<section class="band" style="background:var(--pan)">
+ <div class="wrap">
+  <h2>Design basis and limits</h2>
+  <div class="basis note">
+   <p><b>Loads.</b> Static sling force S comes from the beam WLL, rigging and sling angles. Design action P* = γ × δ × S, factored once. The shackle is checked against static S, because its WLL already carries the maker's factor. The proof check runs the lug at the proof factor × S against nominal capacity (φ = 1).</p>
+   <p><b>Factors.</b> Defaults are γ = 1.5 and δ = 1.25, with a 2.0 proof load. Secondary sources quote AS 4991 as needing a minimum 1.5 × design load and a 2 × WLL proof test for devices up to 10 t, with dynamic factors from AS 1418.1. Confirm these against your copy of the standards for the job.</p>
+   <p><b>Lug plate.</b> Net section is checked at the hole using An for both yield and fracture, which is conservative. Ply bearing and tear-out follow AS 4100 9.2.2.4. Double plane shear uses the ASME BTH-1 shear plane geometry (φ = 55°·Dp/Dh, Z′ for a round head) with AS 4100 shear yield 0.6fy. The pin plate geometry follows AS 4100 7.5. The base section is checked elastically for combined in plane and out of plane bending.</p>
+   <p><b>Welds and bolts.</b> Fillet welds are treated as lines (AS 4100 9.7.3.10) with vector sum stresses. CJP welds take the parent plate capacity. Bolts use AS 4100 9.3.2 with elastic distribution about the group centroid, plus a user prying factor.</p>
+   <p><b>Beam.</b> Web yielding uses the AS 4100 5.13.3 dispersion (b = L + 5tf) applied in tension. A transverse lug on an unstiffened flange uses AISC 360 J10.1 flange local bending, because AS 4100 has no equivalent clause. Flange bending at bolts is a simple cantilever over the base plate length.</p>
+   <p><b>Lifting beam.</b> The beam is analysed as hanging from the top lug(s) with factored bottom lug loads and self weight. Section capacity follows AS 4100 5.2 with slenderness by element, LTB follows 5.6.1.1 with a user le and αm, and shear follows 5.11. Sling horizontal components give axial compression, with lug eccentricity moments added. Combined actions use a linear interaction, which is conservative against 8.4.</p>
+   <p><b>Not covered.</b> The clevis plates for a custom pin, lamellar tearing, fatigue, and the crane. Steel grades use AS/NZS 3678 yield by thickness. Shackle sizes are typical published bow shackle data, so check them against your supplier's sheet.</p>
+  </div>
+ </div>
+</section>
+
+<script>
+{
+const deg=Math.PI/180, g=9.81;
+const SH=[[1,11.2,16.8],[1.5,12.7,19.1],[2,16,20.6],[3.25,19.1,26.9],[4.75,22.4,31.8],[6.5,25.4,36.6],[8.5,28.7,42.9],[9.5,31.8,46],[12,35.1,51.6],[13.5,38.1,57.2],[17,41.4,60.5],[25,50.8,73.2],[35,57.2,82.6],[55,69.9,104.9]];
+const BOLT={12:[84.3,76.2,113],16:[157,144,201],20:[245,225,314],24:[353,324,452],30:[561,519,707],36:[817,759,1018]};
+const UB=[["150UB14.0",75,7,5,150],["150UB18.0",75,9.5,6,155],["180UB16.1",90,7,4.5,173],["180UB18.1",90,8,5,175],["180UB22.2",90,10,6,179],["200UB18.2",99,7,4.5,198],["200UB22.3",133,7,5,202],["200UB25.4",133,7.8,5.8,203],["200UB29.8",134,9.6,6.3,207],["250UB25.7",124,8,5,248],["250UB31.4",146,8.6,6.1,252],["250UB37.3",146,10.9,6.4,256],["310UB32.0",149,8,5.5,298],["310UB40.4",165,10.2,6.1,304],["310UB46.2",166,11.8,6.7,307],["360UB44.7",171,9.7,6.9,352],["360UB50.7",171,11.5,7.3,356],["360UB56.7",172,13,8,359],["410UB53.7",178,10.9,7.6,403],["410UB59.7",178,12.8,7.8,406],["460UB67.1",190,12.7,8.5,454],["460UB74.6",190,14.5,9.1,457],["460UB82.1",191,16,9.9,460],["530UB82.0",209,13.2,9.6,528],["530UB92.4",209,15.6,10.2,533],["610UB101",228,14.8,10.6,602],["610UB113",228,17.3,11.2,607],["610UB125",229,19.6,11.9,612]];
+const lugBase={gr:"250",fy:250,fu:410,conn:"shackle",sh:"6",shW:8.5,shP:28.7,shJ:42.9,Dp:30,fyp:300,tcl:12,gap:2,att:"weld",wt:"fillet",leg:8,fuw:"480",cat:"SP",bolt:"20",bgr:"8.8",thr:"N",nx:2,ny:2,sx:110,sy:130,tp:20,Lp:200,pry:1.25,ori:"long"};
+const DEF={proj:{name:"McEwan Bridge lifting beam",num:"",by:"",chk:"",date:""},
+ ld:{wll:6,wb:0.4,gam:1.5,dyn:1.25,proof:2,top:"single",beta:60,nb:2,share:50,thb:0,psi:5},
+ beam:{sec:"310UB40.4",d:304,bf:165,tf:10.2,tw:6.1,fyf:300,L:3000,sb:2600,st:1200,le:3000,am:1},
+ lugs:{top:{...lugBase,t:20,R:50,Dh:31,h:70,Lb:180,tc:6,Rc:40},
+       bot:{...lugBase,t:20,R:40,Dh:25,h:55,Lb:120,tc:0,Rc:0,sh:"4",shW:4.75,shP:22.4,shJ:31.8,leg:6}}};
+const clone=o=>JSON.parse(JSON.stringify(o));
+let S=clone(DEF), cur="top", prev=null;
+const merge=s=>{const o=s.lugs.top||{};return{proj:{...DEF.proj,...s.proj},ld:{...DEF.ld,...s.ld},beam:{...DEF.beam,...(s.beam||(o.sec?{sec:o.sec,bf:o.bf,tf:o.tf,tw:o.tw,fyf:o.fyf,d:(UB.find(u=>u[0]===o.sec)||[])[4]||DEF.beam.d}:{}))},lugs:{top:{...DEF.lugs.top,...s.lugs.top},bot:{...DEF.lugs.bot,...s.lugs.bot}}}};
+try{const s=JSON.parse(localStorage.getItem("lugtool.v1"));if(s&&s.ld&&s.lugs)S=merge(s)}catch(e){}
+const save=()=>{try{localStorage.setItem("lugtool.v1",JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f=(x,d=1)=>isFinite(x)?Number(x).toLocaleString("en-AU",{minimumFractionDigits:d,maximumFractionDigits:d}):"–";
+const $=s=>document.querySelector(s);
+
+function mat(gr,t,G){
+ if(gr==="250")return{fy:t<=8?280:t<=12?260:t<=50?250:240,fu:410};
+ if(gr==="350")return{fy:t<=12?360:t<=20?350:340,fu:450};
+ return{fy:+G.fy,fu:+G.fu};
+}
+
+function sling(w,L){
+ if(w==="top"){const Wt=(L.wll+L.wb)*g;if(L.top==="single")return{S:Wt,th:0};const th=L.beta/2;return{S:Wt/(2*Math.cos(th*deg)),th}}
+ return{S:L.wll*g*(L.share/100)/Math.cos(L.thb*deg),th:+L.thb};
+}
+
+function calc(w,psiO){
+ const L=S.ld,G=S.lugs[w],ck=[],wn=[];
+ const {S:Sst,th}=sling(w,L);const psi=psiO??L.psi;
+ const P=Sst*L.gam*L.dyn,V=P*Math.cos(th*deg),H=P*Math.sin(th*deg),Fz=P*Math.sin(psi*deg);
+ const t=+G.t,R=+G.R,Dh=+G.Dh,h=+G.h,Lb=+G.Lb,tc=+G.tc||0,Rc=tc>0?+G.Rc:0;
+ const {fy,fu}=mat(G.gr,t,G);
+ let Dp,jaw=0,shW=0;
+ if(G.conn==="shackle"){if(G.sh==="c"){shW=+G.shW;Dp=+G.shP;jaw=+G.shJ}else{const s=SH[+G.sh];shW=s[0];Dp=s[1];jaw=s[2]}}else Dp=+G.Dp;
+ const b=R-Dh/2,bc=tc>0?Rc-Dh/2:0,tt=t+2*tc;
+ const add=(grp,name,cl,dem,cap,unit,fx,phi,kind="str",oop=false)=>ck.push({grp,name,cl,dem,cap,unit,fx,phi,kind,oop,u:dem/cap});
+ if(!(t>0&&R>0&&Dh>0&&h>0&&Lb>0&&Dp>0))wn.push(["err","Enter positive values for t, R, Dh, h, Lb and pin diameter."]);
+ if(Dh<=Dp)wn.push(["err",`Hole ${f(Dh,1)} mm is not larger than pin ${f(Dp,1)} mm.`]);
+ else if(Dh-Dp>3)wn.push(["warn",`Hole clearance ${f(Dh-Dp,1)} mm is over 3 mm. Contact narrows and bearing and tear-out drop below these figures. Common practice is pin + 1.5 to 3 mm.`]);
+ if(b<=0)wn.push(["err","Head radius R must exceed half the hole diameter."]);
+ if(h<R)wn.push(["warn","Hole centre height h is less than R, so the head runs into the flange. Increase h."]);
+ if(tc>0&&(Rc>R||bc<=0))wn.push(["err","Cheek radius Rc must sit between Dh/2 and R."]);
+
+ const g1="Lug plate";
+ const An=2*b*t+4*bc*tc;
+ add(g1,"Net section at hole","AS 4100 7.2",P,0.9*Math.min(An*fy,0.85*An*fu)/1000,"kN",`An = 2b·t + 4bc·tc = ${f(An,0)} mm²; φNt = 0.9 × min(An·fy, 0.85·An·fu)`,0.9);
+ add(g1,"Ply bearing on pin","AS 4100 9.2.2.4",P,0.9*3.2*Dp*tt*fu/1000,"kN",`φVb = 0.9 × 3.2 × ${f(Dp,1)} × ${f(tt,0)} × ${fu} / 1000`,0.9);
+ const ae=b+Dp/2,aec=tc>0?bc+Dp/2:0;
+ add(g1,"Tear-out","AS 4100 9.2.2.4",P,0.9*fu*(ae*t+2*aec*tc)/1000,"kN",`ae = b + Dp/2 = ${f(ae,1)} mm${tc>0?`, cheeks ${f(aec,1)} mm`:""}; φVb = 0.9·fu·Σ(ae·tp)`,0.9);
+ const ps=Math.min(55*Dp/Dh,55)*deg,Zp=r=>r-Math.sqrt(Math.max(r*r-(Dp/2*Math.sin(ps))**2,0));
+ const Zm=b+Dp/2*(1-Math.cos(ps))-Zp(R),Zc=tc>0?bc+Dp/2*(1-Math.cos(ps))-Zp(Rc):0,Av=2*t*Zm+4*tc*Zc;
+ add(g1,"Double plane shear","BTH-1 3-3.3.1 geometry, AS 4100 0.6fy",P,0.9*0.6*fy*Av/1000,"kN",`φ = ${f(ps/deg,1)}°, Z = ${f(Zm,1)} mm, Av = ${f(Av,0)} mm²; 0.9 × 0.6 × ${fy} × Av`,0.9);
+ const Arq=P*1000/(0.9*fy),Ab=b*t+2*bc*tc;
+ add(g1,"7.5(a) thickness ≥ 0.25 × edge","AS 4100 7.5(a)",0.25*b,t,"mm",`0.25 × (R − Dh/2) = 0.25 × ${f(b,1)} vs t`,1,"geo");
+ add(g1,"7.5(b) area beyond hole ≥ Areq","AS 4100 7.5(b)",Arq,Ab,"mm²",`Areq = P*/(0.9fy) = ${f(Arq,0)} mm²; beyond hole b·t + 2bc·tc`,1,"geo");
+ add(g1,"7.5(c) area across hole ≥ 1.33 Areq","AS 4100 7.5(c)",1.33*Arq,An,"mm²",`1.33 × ${f(Arq,0)} vs An = ${f(An,0)} mm²`,1,"geo");
+ const A=Lb*t,sig=1000*(V/A+6*H*h/(t*Lb*Lb)+6*Fz*h/(Lb*t*t)),tau=1000*Math.hypot(H,Fz)/A,svm=Math.hypot(sig,Math.sqrt(3)*tau);
+ add(g1,"Base section, combined","AS 4100 5.1 / 7.2 elastic",svm,0.9*fy,"MPa",`σ = V/A + 6H·h/(t·Lb²) + 6Fz·h/(Lb·t²) = ${f(sig,0)}; τ = ${f(tau,0)}; √(σ²+3τ²)`,0.9,"str",true);
+
+ const g2="Connection";
+ if(G.conn==="shackle"){
+  add(g2,"Shackle WLL vs static sling","Supplier rating",Sst/g,shW,"t",`S = ${f(Sst,1)} kN = ${f(Sst/g,2)} t static`,1,"sh");
+  add(g2,"Shackle jaw fits lug + cheeks","Fit",tt,jaw,"mm",`t + 2tc = ${f(tt,0)} mm in ${f(jaw,1)} mm jaw`,1,"geo");
+  if(tt<0.6*jaw&&tt<=jaw)wn.push(["warn",`Lug fills ${f(100*tt/jaw,0)}% of the shackle jaw, so the shackle can rack sideways. Add cheek plates or spacers to reach about 60 to 75%.`]);
+ }else{
+  const tcl=+G.tcl,gp=+G.gap,fyp=+G.fyp;
+  add(g2,"Pin double shear","AS 4100 shear yield 0.6fy",P,0.9*0.6*fyp*2*Math.PI*Dp*Dp/4/1000,"kN",`0.9 × 0.6 × ${fyp} × 2 × π·${f(Dp,1)}²/4`,0.9);
+  const M=P/8*(tt+4*gp+2*tcl);
+  add(g2,"Pin bending","AS 4100 5.2, Zp = d³/6",M/1000,0.9*fyp*Dp**3/6/1e6,"kNm",`M* = P*/8 × (t + 4g + 2tcl) = ${f(M/1000,2)} kNm`,0.9);
+ }
+
+ const g3=G.att==="bolted"?"Weld, lug to base plate":"Weld, lug to beam flange";
+ const B=S.beam,tf=+B.tf,tw=+B.tw,fyf=+B.fyf,tp=+G.tp;
+ const thick=Math.max(t,G.att==="bolted"?tp:tf);
+ if(G.wt==="fillet"){
+  const leg=+G.leg,tw_=0.707*leg,phw=G.cat==="SP"?0.8:0.6,vw=phw*0.6*(+G.fuw)*tw_/1000,d=t+tw_;
+  const vn=V/(2*Lb)+3*H*h/(Lb*Lb)+Fz*h/(Lb*d),vl=H/(2*Lb),vt=Fz/(2*Lb),v=Math.hypot(vn,vl,vt);
+  add(g3,`${leg} mm fillet both sides`,"AS 4100 9.7.3.10",v,vw,"kN/mm",`v = √(vn² + vl² + vt²), vn = ${f(vn,3)}; φvw = ${phw} × 0.6 × ${G.fuw} × ${f(tw_,2)}`,phw,"str",true);
+  const mn=thick<=3?2*thick:thick<=7?3:thick<=10?4:thick<=15?5:6;
+  if(leg<mn)wn.push(["warn",`Fillet ${leg} mm is below the AS 4100 Table 9.7.3.2 minimum of ${mn} mm for ${thick} mm material.`]);
+  if(leg>t)wn.push(["warn","Fillet leg is larger than the lug thickness."]);
+ }else add(g3,"CJP butt weld","AS 4100 9.7.2.7, matching consumable",svm,0.9*fy,"MPa","Capacity equals the parent plate; same stresses as the base section",0.9,"str",true);
+
+ const g4="Beam and base plate";
+ if(G.att==="bolted"){
+  const bs=BOLT[G.bolt],db=+G.bolt,fuf=G.bgr==="8.8"?830:400,nx=Math.max(2,+G.nx|0),ny=Math.max(2,+G.ny|0),sx=+G.sx,sy=+G.sy,n=nx*ny,lev=h+tp,pry=+G.pry||1;
+  let Sx=0,Sy=0;for(let i=0;i<nx;i++)Sx+=((i-(nx-1)/2)*sx)**2*ny;for(let j=0;j<ny;j++)Sy+=((j-(ny-1)/2)*sy)**2*nx;
+  const xm=(nx-1)/2*sx,ym=(ny-1)/2*sy;
+  const Nb=(V/n+H*lev*xm/Sx+Fz*lev*ym/Sy)*pry,Vb=Math.hypot(H,Fz)/n;
+  const pN=0.8*bs[0]*fuf/1000,pV=0.8*0.62*fuf*(G.thr==="N"?bs[1]:bs[2])/1000;
+  add(g4,`M${db}/${G.bgr} bolt tension`,"AS 4100 9.3.2.2",Nb,pN,"kN",`Ntf* = (V/n + Mx·x/Σx² + My·y/Σy²) × ${pry} prying; φNtf = 0.8 × ${bs[0]} × ${fuf}`,0.8,"str",true);
+  add(g4,`M${db}/${G.bgr} bolt shear`,"AS 4100 9.3.2.1",Vb,pV,"kN",`Vf* = √(H² + Fz²)/n; threads ${G.thr==="N"?"included":"excluded"}`,0.8,"str",true);
+  ck.push({grp:g4,name:"Bolt combined shear + tension",cl:"AS 4100 9.3.2.3",dem:(Vb/pV)**2+(Nb/pN)**2,cap:1,unit:"",fx:"(Vf*/φVf)² + (Ntf*/φNtf)² ≤ 1",phi:0.8,kind:"str",oop:true,u:(Vb/pV)**2+(Nb/pN)**2});
+  const Tr=nx*(V/n+Fz*lev*ym/Sy)*pry,m=sy/2-t/2-(G.wt==="fillet"?+G.leg:0),bm=mat(G.gr,tp,G).fy;
+  if(m<=0)wn.push(["err","Bolt rows sit inside the lug or weld. Increase the bolt gauge sy."]);
+  add(g4,"Base plate bending at weld toe","AS 4100 5.2, plastic",Tr*m/1000,0.9*bm*(+G.Lp)*tp*tp/4/1e6,"kNm",`Row tension ${f(Tr,1)} kN × m = ${f(m,0)} mm; φMs = 0.9·fy·Lp·tp²/4`,0.9,"str",true);
+  const mf=sy/2-tw/2;
+  add(g4,"Beam flange bending at bolts","AS 4100 5.2, cantilever",Tr*mf/1000,0.9*fyf*(+G.Lp)*tf*tf/4/1e6,"kNm",`m = sy/2 − tw/2 = ${f(mf,0)} mm, length Lp`,0.9,"str",true);
+  add(g4,"Web yielding under plate","AS 4100 5.13.3 dispersion",V,0.9*1.25*(+G.Lp+5*tf)*tw*fyf/1000,"kN",`b = Lp + 5tf = ${f(+G.Lp+5*tf,0)} mm; 0.9 × 1.25 × b·tw·fy`,0.9);
+  if(sx<2.5*db)wn.push(["warn",`Bolt pitch ${sx} mm is below 2.5d = ${2.5*db} mm (AS 4100 9.5.1).`]);
+  if((+G.Lp-(nx-1)*sx)/2<1.5*db)wn.push(["warn",`Base plate end distance is below 1.5d = ${1.5*db} mm (AS 4100 9.5.2).`]);
+  if((+B.bf-sy)/2<1.5*db)wn.push(["warn",`Bolts sit within 1.5d of the flange edge. Check the gauge against bf = ${B.bf} mm.`]);
+  if(mf<db)wn.push(["warn","Bolts are close to the web. Check the root radius and spanner clearance."]);
+ }else if(G.ori==="long"){
+  add(g4,"Web yielding under lug","AS 4100 5.13.3 dispersion",V,0.9*1.25*(Lb+5*tf)*tw*fyf/1000,"kN",`b = Lb + 5tf = ${f(Lb+5*tf,0)} mm; 0.9 × 1.25 × b·tw·fy`,0.9);
+ }else{
+  add(g4,"Flange local bending","AISC 360 J10.1",V,0.9*6.25*fyf*tf*tf/1000,"kN",`0.9 × 6.25 × fy × tf² (no AS 4100 equivalent)`,0.9);
+  add(g4,"Web yielding under lug","AS 4100 5.13.3 dispersion",V,0.9*1.25*(t+5*tf)*tw*fyf/1000,"kN",`b = t + 5tf = ${f(t+5*tf,0)} mm. If this fails, add a stiffener under the lug.`,0.9);
+ }
+ return{Sst,P,V,H,Fz,th,psi,ck,wn,Dp,jaw,fy,fu,b,tt,An};
+}
+
+const gov=r=>r.ck.reduce((a,c)=>c.u>a.u?c:a,{u:0,name:"–"});
+function maxOop(w){
+ const fn=p=>Math.max(0,...calc(w,p).ck.filter(c=>c.oop).map(c=>c.u));
+ if(fn(0)>1)return"none";if(fn(45)<=1)return"> 45°";
+ let lo=0,hi=45;for(let i=0;i<30;i++){const m=(lo+hi)/2;fn(m)>1?hi=m:lo=m}return f(lo,1)+"°";
+}
+function proof(w,r){const k=S.ld.proof*r.Sst/r.P;return Math.max(0,...r.ck.filter(c=>c.kind==="str").map(c=>c.u*k*c.phi))}
+
+/* ---------- lifting beam ---------- */
+function props(B){const d=+B.d,bf=+B.bf,tf=+B.tf,tw=+B.tw,dw=d-2*tf;
+ const A=2*bf*tf+dw*tw,Ix=(bf*d**3-(bf-tw)*dw**3)/12,Z=2*Ix/d,Sx=bf*tf*(d-tf)+tw*dw*dw/4,Iy=2*tf*bf**3/12+dw*tw**3/12;
+ return{d,bf,tf,tw,dw,A,Ix,Z,Sx,Iy,ry:Math.sqrt(Iy/A),J:(2*bf*tf**3+(d-tf)*tw**3)/3,Iw:Iy*(d-tf)**2/4}}
+function calcBeam(){
+ const B=S.beam,L=S.ld,k=L.gam*L.dyn,p=props(B),fy=+B.fyf,Lm=+B.L,sb=+B.sb,st=+B.st,ck=[],wn=[];
+ const add=(name,cl,dem,cap,unit,fx)=>ck.push({grp:"Lifting beam",name,cl,dem,cap,unit,fx,u:dem/cap});
+ if(!(p.d>0&&p.bf>0&&p.tf>0&&p.tw>0&&Lm>0))wn.push(["err","Enter positive section dimensions and beam length."]);
+ if(sb>Lm)wn.push(["err","Bottom lug spacing is longer than the beam."]);
+ if(L.top==="pair"&&st>Lm)wn.push(["err","Top lug spacing is longer than the beam."]);
+ const nb=Math.max(1,L.nb|0),Wl=L.wll*g,shr=nb===1?[100]:[L.share,...Array(nb-1).fill((100-L.share)/(nb-1))];
+ const xs=[...Array(nb)].map((_,i)=>nb===1?0:-sb/2+i*sb/(nb-1)),Fv=shr.map(s=>Wl*s/100*k);
+ const w=p.A*77e-9*k,Ftot=Fv.reduce((a,b)=>a+b,0)+w*Lm;
+ const sup=L.top==="single"?[[0,Ftot]]:(()=>{const a=-st/2,b=st/2,R2=(Fv.reduce((m,F,i)=>m+F*(xs[i]-a),0)+w*Lm*(0-a))/(b-a);return[[a,Ftot-R2],[b,R2]]})();
+ const pts=[],N=400;let Mmax=0,Vmax=0,xM=0;
+ for(let i=0;i<=N;i++){const x=-Lm/2+Lm*i/N;let M,V;
+  if(L.top==="single"&&x>0){M=0;V=0;xs.forEach((xi,j)=>{if(xi>x){M-=Fv[j]*(xi-x);V+=Fv[j]}});M-=w*(Lm/2-x)**2/2;V+=w*(Lm/2-x)}
+  else{M=0;V=0;sup.forEach(([xr,R])=>{if(xr<x){M+=R*(x-xr);V+=R}});xs.forEach((xi,j)=>{if(xi<x){M-=Fv[j]*(x-xi);V-=Fv[j]}});M-=w*(x+Lm/2)**2/2;V-=w*(x+Lm/2)}
+  pts.push([x,M]);if(Math.abs(M)>Math.abs(Mmax)){Mmax=M;xM=x}Vmax=Math.max(Vmax,Math.abs(V))}
+ const bt=sling("bot",L),tp=sling("top",L);
+ const Hb=Math.max(...Fv)*Math.tan(bt.th*deg),Ht=L.top==="pair"?tp.S*k*Math.sin(tp.th*deg):0,Nst=Hb+Ht;
+ const Mecc=Hb*(p.d/2+ +S.lugs.bot.h)+Ht*(p.d/2+ +S.lugs.top.h),Ms_=(Math.abs(Mmax)+Mecc)/1e3;
+ const rt=Math.sqrt(fy/250),lf=(p.bf-p.tw)/2/p.tf*rt,lw=p.dw/p.tw*rt;
+ const fr=lf/16,wr=lw/115,[ls,lsp,lsy]=fr>=wr?[lf,9,16]:[lw,82,115],Zc=Math.min(p.Sx,1.5*p.Z);
+ const Ze=ls<=lsp?Zc:ls<=lsy?p.Z+(lsy-ls)/(lsy-lsp)*(Zc-p.Z):p.Z*lsy/ls;
+ const Ms=fy*Ze/1e6,E=2e5,G=8e4,le=+B.le,Mo=Math.sqrt(Math.PI**2*E*p.Iy/le**2*(G*p.J+Math.PI**2*E*p.Iw/le**2))/1e6;
+ const as=0.6*(Math.sqrt((Ms/Mo)**2+3)-Ms/Mo),Mb=Math.min(+B.am*as*Ms,Ms);
+ add("Section bending","AS 4100 5.2",Ms_,0.9*Ms,"kNm",`M* = ${f(Math.abs(Mmax)/1e3,1)}${Mecc>0?` + ${f(Mecc/1e3,1)} eccentric`:""} kNm; Ze = ${f(Ze/1e3,0)}×10³ mm³ (${ls<=lsp?"compact":ls<=lsy?"non-compact":"slender"}); φMs = 0.9·fy·Ze`);
+ add("Lateral torsional buckling","AS 4100 5.6.1.1",Ms_,0.9*Mb,"kNm",`le = ${le} mm, Mo = ${f(Mo,1)} kNm, αs = ${f(as,3)}, αm = ${B.am}; φMb = 0.9·αm·αs·Ms`);
+ const av=lw>82?(82/lw)**2:1;if(av<1)wn.push(["warn","Web is slender for shear (AS 4100 5.11.5). Capacity reduced, so consider stiffeners."]);
+ add("Web shear","AS 4100 5.11.4",Vmax,0.9*0.6*fy*p.d*p.tw*av/1e3,"kN",`Aw = d·tw = ${f(p.d*p.tw,0)} mm²; φVv = 0.9 × 0.6·fy·Aw${av<1?` × ${f(av,2)}`:""}`);
+ let Nc=0,Ns=0;
+ if(Nst>0){const b=(p.bf-p.tw)/2,be=Math.min(b,b*16/lf),bw=Math.min(p.dw,p.dw*45/lw),kf=(p.A-4*(b-be)*p.tf-(p.dw-bw)*p.tw)/p.A;
+  Ns=kf*p.A*fy/1e3;const ln=le/p.ry*Math.sqrt(kf)*rt,aa=2100*(ln-13.5)/(ln*ln-15.3*ln+2050),lam=ln+aa*0,et=Math.max(0,0.00326*(lam-13.5)),xi=((lam/90)**2+1+et)/(2*(lam/90)**2),ac=Math.min(1,xi*(1-Math.sqrt(Math.max(0,1-(90/(xi*lam))**2))));
+  Nc=ac*Ns;
+  add("Axial compression from slings","AS 4100 6.3",Nst,0.9*Nc,"kN",`N* = ${f(Ht,1)} top + ${f(Hb,1)} bottom; kf = ${f(kf,2)}, λn = ${f(ln,0)}, αc = ${f(ac,3)}, αb = 0`);
+  ck.push({grp:"Lifting beam",name:"Combined, section",cl:"AS 4100 8.3 (linear)",dem:Nst/(0.9*Ns)+Ms_/(0.9*Ms),cap:1,unit:"",fx:"N*/φNs + M*/φMs ≤ 1",u:Nst/(0.9*Ns)+Ms_/(0.9*Ms)});
+  ck.push({grp:"Lifting beam",name:"Combined, member",cl:"AS 4100 8.4 (linear, conservative)",dem:Nst/(0.9*Nc)+Ms_/(0.9*Mb),cap:1,unit:"",fx:"N*/φNc + M*/φMb ≤ 1",u:Nst/(0.9*Nc)+Ms_/(0.9*Mb)});
+ }
+ return{p,ck,wn,pts,Mmax,xM,Vmax,Nst,xs,Fv,sup,Lm,Ms,Mb,Mo,w};
+}
+function drawBeam(r){
+ const s=$("#bsv"),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const m=28,X=x=>m+(x+r.Lm/2)/r.Lm*(W-2*m),by=H*0.3,mh=H*0.42,mx=Math.max(...r.pts.map(q=>Math.abs(q[1])))||1;
+ let o=`<defs><marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>`;
+ o+=`<rect x="${X(-r.Lm/2)}" y="${by-6}" width="${W-2*m}" height="12" fill="var(--ink)"/>`;
+ r.xs.forEach((x,i)=>{o+=`<line x1="${X(x)}" y1="${by+6}" x2="${X(x)}" y2="${by+26}" stroke="var(--ink)" stroke-width="2" marker-end="url(#ab)"/>`});
+ r.sup.forEach(([x,R])=>{o+=`<line x1="${X(x)}" y1="${by-8}" x2="${X(x)}" y2="${by-38}" stroke="var(--red)" stroke-width="3" marker-end="url(#ah2)"/><text x="${X(x)+6}" y="${by-28}">${f(R,0)} kN</text>`});
+ o=o.replace("</defs>",`<marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--red)"/></marker></defs>`);
+ const base=by+50+mh/2,sc=(mh/2)/mx,P=r.pts.map(([x,M])=>`${X(x)},${base+M*sc}`).join(" ");
+ o+=`<polygon points="${X(-r.Lm/2)},${base} ${P} ${X(r.Lm/2)},${base}" fill="color-mix(in srgb,var(--y) 55%,transparent)" stroke="var(--ink)" stroke-width="1.5"/><line x1="${X(-r.Lm/2)}" y1="${base}" x2="${X(r.Lm/2)}" y2="${base}" stroke="var(--mut)"/>`;
+ const yM=base+r.Mmax*sc;o+=`<text x="${Math.min(Math.max(X(r.xM),m+60),W-m-60)}" y="${r.Mmax<0?yM-8:yM+18}" text-anchor="middle">M* ${f(Math.abs(r.Mmax)/1e3,1)} kNm</text>`;
+ o+=`<text x="${X(r.xs[0])}" y="${by+44}" text-anchor="middle">${f(r.Fv[0],0)} kN</text>`;
+ s.innerHTML=o;
+}
+const BF=B=>{const cu=B.sec==="c";return[{k:"sec",l:"Section",opts:[...UB.map(u=>[u[0],u[0]]),["c","Custom"]]},...(cu?[{k:"d",l:"Depth d",u:"mm"},{k:"bf",l:"Flange width bf",u:"mm"},{k:"tf",l:"Flange thickness tf",u:"mm"},{k:"tw",l:"Web thickness tw",u:"mm"}]:[{k:"_s",l:"d / bf / tf / tw",u:"mm",ro:1,val:`${B.d} / ${B.bf} / ${B.tf} / ${B.tw}`}]),{k:"fyf",l:"Yield fy",u:"MPa"},
+ {k:"L",l:"Beam length",u:"mm"},{k:"sb",l:"Bottom lug spacing (outer)",u:"mm"},...(S.ld.top==="pair"?[{k:"st",l:"Top lug spacing",u:"mm"}]:[]),{k:"le",l:"LTB effective length le",u:"mm"},{k:"am",l:"Moment modifier αm",u:""}]};
+function renderBm(){$("#bmIn").innerHTML=`<fieldset><legend>Section and geometry</legend><div class="grid">${BF(S.beam).map(o=>field("b_"+o.k,o,o.val??S.beam[o.k])).join("")}</div></fieldset><p class="note">Section properties are calculated from d, bf, tf and tw, ignoring root radii, which is slightly conservative. The beam hangs from the top lug(s), with the bottom lug loads factored by γδ plus factored self weight. Leave le at the full beam length unless the beam is braced; αm = 1.0 is conservative.</p>`}
+function rowsHtml(ck){return ck.map(c=>{const d=c.unit==="MPa"||c.unit==="kN"?1:c.unit==="kN/mm"?3:c.unit===""?2:c.unit==="kNm"?2:1;return`<tr><td>${esc(c.name)}</td><td>${esc(c.cl)}</td><td class="f">${esc(c.fx)}</td><td class="n">${f(c.dem,d)} ${c.unit}</td><td class="n">${f(c.cap,d)} ${c.unit}</td><td class="n">${f(c.u,2)}</td><td class="res${c.u>1?" fail":""}">${c.u>1?"FAIL":"OK"}</td></tr>`}).join("")}
+function renderBeam(){
+ const r=calcBeam(),gv=gov(r),err=r.wn.some(w=>w[0]==="err");
+ $("#bBig").textContent=f(gv.u,2);$("#bBig").className="big"+(gv.u>1||err?" fail":"");
+ const p=$("#bPill");p.textContent=err?"Fix inputs":gv.u>1?"FAIL":gv.u>0.9?"OK, little margin":"OK";p.className="pill"+(err||gv.u>1?" fail":gv.u>0.9?" warn":"");
+ $("#bGov").innerHTML=`Governing: <b>${esc(gv.name)}</b>`;
+ $("#bFacts").innerHTML=[["Max moment M*",f(Math.abs(r.Mmax)/1e3,1)+" kNm"],["Max shear V*",f(r.Vmax,1)+" kN"],["Axial N*",f(r.Nst,1)+" kN"],["φMs / φMb",`${f(0.9*r.Ms,0)} / ${f(0.9*r.Mb,0)}`],["Self weight",f(r.p.A*7.85e-6*r.Lm,0)+" kg"]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("");
+ $("#bMsgs").innerHTML=r.wn.map(([k,t])=>`<li class="${k}">${esc(t)}</li>`).join("");
+ $("#bcalc tbody").innerHTML=rowsHtml(r.ck);
+ drawBeam(r);return r;
+}
+/* ---------- inputs ---------- */
+const num=(k,l,u,obj)=>({k,l,u,obj});
+const PROJ=[["name","Project"],["num","Project no."],["by","Designed by"],["chk","Checked by"],["date","Date"]];
+$("#proj").innerHTML=PROJ.map(([k,l])=>`<div><label for="p_${k}">${l}</label><input id="p_${k}" data-p="${k}" ${k==="date"?'type="date"':""}></div>`).join("");
+PROJ.forEach(([k])=>$("#p_"+k).value=S.proj[k]||"");
+$("#proj").addEventListener("input",e=>{S.proj[e.target.dataset.p]=e.target.value;save()});
+
+function field(id,o,v){
+ if(o.opts)return`<div><label for="${id}">${o.l}</label><select id="${id}" data-k="${o.k}">${o.opts.map(([val,t])=>`<option value="${val}"${String(v)===String(val)?" selected":""}>${esc(t)}</option>`).join("")}</select></div>`;
+ return`<div><label for="${id}">${o.l}${o.u?` <span class="u">${o.u}</span>`:""}</label><input id="${id}" data-k="${o.k}" ${o.ro?'type="text" readonly':'type="number" inputmode="decimal" step="any"'} value="${esc(v)}"></div>`;
+}
+const LD=[{k:"wll",l:"Load (beam WLL)",u:"t"},{k:"wb",l:"Beam + rigging below top lug",u:"t"},{k:"gam",l:"Load factor γ",u:""},{k:"dyn",l:"Dynamic factor δ",u:""},{k:"proof",l:"Proof load × WLL",u:""},{k:"psi",l:"Out of plane sling angle",u:"°"},
+ {k:"top",l:"Top rigging",opts:[["single","Single top lug to hook"],["pair","Two top lugs, 2-leg bridle"]]},{k:"beta",l:"Bridle included angle β",u:"°",show:L=>L.top==="pair"},
+ {k:"nb",l:"Number of bottom lugs",u:""},{k:"share",l:"Max share on one bottom lug",u:"%"},{k:"thb",l:"Bottom sling angle from vertical",u:"°"}];
+function renderLd(){
+ const L=S.ld;
+ $("#ldIn").innerHTML=`<fieldset><legend>Load</legend><div class="grid">${LD.filter(o=>!o.show||o.show(L)).map(o=>field("l_"+o.k,o,L[o.k])).join("")}</div></fieldset>`;
+}
+const GR=[["250","AS/NZS 3678-250"],["350","AS/NZS 3678-350"],["c","Custom"]];
+function lugFields(G){
+ const sh=G.conn==="shackle",bol=G.att==="bolted",fil=G.wt==="fillet";
+ const m=mat(G.gr,+G.t,G);
+ return[
+  ["Lug plate",[{k:"t",l:"Lug thickness t",u:"mm"},{k:"R",l:"Head radius R",u:"mm"},{k:"Dh",l:"Hole diameter Dh",u:"mm"},{k:"h",l:"Hole centre height h",u:"mm"},{k:"Lb",l:"Base length Lb",u:"mm"},{k:"tc",l:"Cheek plate each side tc",u:"mm"},...(+G.tc>0?[{k:"Rc",l:"Cheek radius Rc",u:"mm"}]:[]),
+   {k:"gr",l:"Plate grade",opts:GR},...(G.gr==="c"?[{k:"fy",l:"Yield fy",u:"MPa"},{k:"fu",l:"Tensile fu",u:"MPa"}]:[{k:"_fy",l:"fy / fu at t",u:"MPa",ro:1,val:`${m.fy} / ${m.fu}`}])]],
+  ["Pin or shackle",[{k:"conn",l:"Connection",opts:[["shackle","Bow shackle"],["pin","Custom pin and clevis"]]},
+   ...(sh?[{k:"sh",l:"Shackle size",opts:[...SH.map((s,i)=>[String(i),`${s[0]} t WLL, pin ${s[1]}, jaw ${s[2]}`]),["c","Custom shackle"]]},...(G.sh==="c"?[{k:"shW",l:"Shackle WLL",u:"t"},{k:"shP",l:"Pin diameter",u:"mm"},{k:"shJ",l:"Jaw width",u:"mm"}]:[])]
+   :[{k:"Dp",l:"Pin diameter Dp",u:"mm"},{k:"fyp",l:"Pin yield fy",u:"MPa"},{k:"tcl",l:"Clevis plate thickness",u:"mm"},{k:"gap",l:"Gap each side",u:"mm"}])]],
+  ["Attachment",[{k:"att",l:"Lug fixed by",opts:[["weld","Welded to beam flange"],["bolted","Welded base plate, bolted to flange"]]},{k:"wt",l:"Lug weld",opts:[["fillet","Fillet both sides"],["cjp","Complete penetration butt"]]},
+   ...(fil?[{k:"leg",l:"Fillet leg",u:"mm"},{k:"fuw",l:"Consumable",opts:[["410","E41XX / W40X (410)"],["480","E48XX / W50X (480)"],["550","E55XX / W55X (550)"]]},{k:"cat",l:"Weld category",opts:[["SP","SP, φ 0.8"],["GP","GP, φ 0.6"]]}]:[]),
+   ...(bol?[{k:"bolt",l:"Bolt size",opts:Object.keys(BOLT).map(b=>[b,"M"+b])},{k:"bgr",l:"Bolt grade",opts:[["8.8","8.8"],["4.6","4.6"]]},{k:"thr",l:"Threads in shear plane",opts:[["N","Included (N)"],["X","Excluded (X)"]]},{k:"nx",l:"Bolts per row",u:""},{k:"ny",l:"Rows across lug",u:""},{k:"sx",l:"Pitch along lug sx",u:"mm"},{k:"sy",l:"Gauge across sy",u:"mm"},{k:"tp",l:"Base plate thickness",u:"mm"},{k:"Lp",l:"Base plate length",u:"mm"},{k:"pry",l:"Prying factor",u:""}]:[])]],
+  ...(bol?[]:[["Beam flange",[{k:"ori",l:"Lug orientation on flange",opts:[["long","In line with web"],["trans","Across flange"]]},{k:"_s",l:"Beam section",ro:1,val:S.beam.sec==="c"?"Custom":S.beam.sec}]]])
+ ];
+}
+function renderLug(){
+ const G=S.lugs[cur];
+ $("#lugIn").innerHTML=lugFields(G).map(([lg,fs])=>`<fieldset><legend>${lg}</legend><div class="grid">${fs.map(o=>field("g_"+o.k,o,o.val??G[o.k])).join("")}</div></fieldset>`).join("");
+}
+
+/* ---------- drawings ---------- */
+function drawRig(){
+ const s=$("#rig"),W=s.clientWidth,H=s.clientHeight,L=S.ld;if(!W)return;
+ const bx0=W*0.12,bx1=W*0.88,by=H*0.45,bh=Math.max(14,H*0.06),nb=Math.max(1,L.nb|0),hy=H*0.1;
+ const top=sling("top",L),bot=sling("bot",L);
+ let o=`<rect x="${bx0}" y="${by}" width="${bx1-bx0}" height="${bh}" fill="var(--ink)"/>`;
+ const Bm=S.beam,XB=x=>(bx0+bx1)/2+x/(+Bm.L||1)*(bx1-bx0);const tl=L.top==="single"?[XB(0)]:[XB(-Bm.st/2),XB(Bm.st/2)];
+ const hx=(bx0+bx1)/2;
+ o+=`<path d="M${hx} ${hy-14} v8 a10 10 0 1 0 10 10" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
+ tl.forEach(x=>{o+=`<line x1="${hx}" y1="${hy+18}" x2="${x}" y2="${by-14}" stroke="var(--mut)" stroke-width="2"/><path d="M${x-9} ${by} L${x-6} ${by-12} A7 7 0 0 1 ${x+6} ${by-12} L${x+9} ${by}Z" fill="var(--y)" stroke="var(--ink)"/>`});
+ const ly=H*0.8,lw=(bx1-bx0)*0.8,lx=(bx0+bx1)/2-lw/2;
+ const bl=[...Array(nb)].map((_,i)=>nb===1?XB(0):XB(-Bm.sb/2+i*Bm.sb/(nb-1)));
+ const off=Math.tan(Math.min(L.thb,60)*deg)*(ly-by-bh);
+ bl.forEach((x,i)=>{const dx=nb===1?0:(i<nb/2?off:-off);o+=`<line x1="${x}" y1="${by+bh+12}" x2="${x+dx}" y2="${ly}" stroke="var(--mut)" stroke-width="2"/><path d="M${x-8} ${by+bh} L${x-5} ${by+bh+11} A6 6 0 0 0 ${x+5} ${by+bh+11} L${x+8} ${by+bh}Z" fill="var(--y)" stroke="var(--ink)"/>`});
+ o+=`<rect x="${lx}" y="${ly}" width="${lw}" height="${H*0.12}" fill="var(--stl)" stroke="var(--ink)"/>`;
+ o+=`<text x="${(bx0+bx1)/2}" y="${ly+H*0.075}" text-anchor="middle">${f(L.wll,1)} t load</text>`;
+ const short=W<420;
+ o+=`<text x="${tl[tl.length-1]+12}" y="${by-20}">${short?"":"Top "}S = ${f(top.S,1)} kN</text>`;
+ o+=`<text x="${bl[bl.length-1]-8}" y="${by+bh+34}" text-anchor="end">${short?"":"Bottom "}S = ${f(bot.S,1)} kN</text>`;
+ s.innerHTML=o;
+ $("#rigNote").textContent=`Static sling force per lug. Top: ${f(top.S,1)} kN (${f(top.S/g,2)} t) at ${f(top.th,1)}° in plane. Bottom: ${f(bot.S,1)} kN (${f(bot.S/g,2)} t) at ${f(bot.th,1)}°. Design action P* = ${f(L.gam*L.dyn,3)} × S.`;
+}
+function drawLug(r){
+ const s=$("#lsv"),W=s.clientWidth,H=s.clientHeight,G=S.lugs[cur];if(!W)return;
+ const t=+G.t,R=+G.R,Dh=+G.Dh,h=+G.h,Lb=+G.Lb,tc=+G.tc||0,Rc=tc>0?+G.Rc:0;
+ const sideW=Math.max(70,W*0.2),pad=46,ew=W-sideW-pad*1.5,eh=H-pad*2.2;
+ const sc=Math.min(ew/Math.max(Lb,2*R)/1.15,eh/(h+R)/1.25);
+ if(!(sc>0)){s.innerHTML="";return}
+ const cx=pad*0.6+ew/2,by=H-pad,X=x=>cx+x*sc,Y=y=>by-y*sc;
+ const tan=(x0,sgn)=>{const vx=x0,vy=-h,d=Math.hypot(vx,vy);if(d<=R)return null;const a=Math.acos(R/d)*sgn,ang=Math.atan2(vy,vx)+a;return[R*Math.cos(ang),h+R*Math.sin(ang)]};
+ const Tr=tan(Lb/2,1),Tl=tan(-Lb/2,-1);
+ let o=`<line x1="${X(-Lb/2)-30}" y1="${by}" x2="${X(Lb/2)+30}" y2="${by}" stroke="var(--ink)" stroke-width="3"/><rect x="${X(-Lb/2)-30}" y="${by}" width="${Lb*sc+60}" height="10" fill="var(--stl)"/>`;
+ if(Tr&&Tl){const aR=Math.atan2(Tr[1]-h,Tr[0]),aL=Math.atan2(Tl[1]-h,Tl[0]);let sp=aL-aR;while(sp<0)sp+=2*Math.PI;
+  o+=`<path d="M${X(-Lb/2)} ${by} L${X(Tl[0])} ${Y(Tl[1])} A${R*sc} ${R*sc} 0 ${sp>Math.PI?1:0} 1 ${X(Tr[0])} ${Y(Tr[1])} L${X(Lb/2)} ${by}Z" fill="var(--stl)" stroke="var(--ink)" stroke-width="2"/>`;}
+ else o+=`<circle cx="${X(0)}" cy="${Y(h)}" r="${R*sc}" fill="var(--stl)" stroke="var(--ink)" stroke-width="2"/>`;
+ if(tc>0)o+=`<circle cx="${X(0)}" cy="${Y(h)}" r="${Rc*sc}" fill="none" stroke="var(--ink)" stroke-dasharray="5 4"/>`;
+ o+=`<circle cx="${X(0)}" cy="${Y(h)}" r="${Dh/2*sc}" fill="var(--pan)" stroke="var(--ink)" stroke-width="2"/>`;
+ o+=`<circle cx="${X(0)}" cy="${Y(h)-(Dh-r.Dp)/2*sc}" r="${r.Dp/2*sc}" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+ const al=Math.min(H*0.28,90),ax=X(0)+Math.sin(r.th*deg)*(R*sc+al),ay=Y(h)-Math.cos(r.th*deg)*(R*sc+al);
+ o+=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--red)"/></marker></defs>`;
+ o+=`<line x1="${X(0)}" y1="${Y(h)}" x2="${ax}" y2="${ay}" stroke="var(--red)" stroke-width="3" marker-end="url(#ah)"/>`;
+ o+=`<text x="${ax+(r.th>0?-8:10)}" y="${Math.max(ay+4,18)}" text-anchor="${r.th>0?"end":"start"}">P* ${f(r.P,1)} kN</text>`;
+ const dy=by+26;o+=`<line x1="${X(-Lb/2)}" y1="${dy-6}" x2="${X(Lb/2)}" y2="${dy-6}" stroke="var(--mut)"/><text x="${X(0)}" y="${dy+12}" text-anchor="middle">Lb ${Lb}</text>`;
+ const hx=X(-Math.max(Lb/2,R))-16;o+=`<line x1="${hx}" y1="${by}" x2="${hx}" y2="${Y(h)}" stroke="var(--mut)"/><text x="${hx-4}" y="${(by+Y(h))/2}" text-anchor="end">h ${h}</text>`;
+ o+=`<text x="${X(0)+R*sc*0.72}" y="${Y(h)+R*sc*0.72+16}">R ${R}</text><text x="${X(0)}" y="${Y(h)+Dh/2*sc+18}" text-anchor="middle">⌀${Dh}</text>`;
+ const sx0=W-sideW/2-10,tw=Math.max(t*sc,3),tcw=tc*sc,sh=(h+R)*sc;
+ o+=`<rect x="${sx0-tw/2}" y="${by-sh}" width="${tw}" height="${sh}" fill="var(--stl)" stroke="var(--ink)" stroke-width="2"/>`;
+ if(tc>0)o+=`<rect x="${sx0-tw/2-tcw}" y="${Y(h+Rc)}" width="${tcw}" height="${2*Rc*sc}" fill="var(--stl)" stroke="var(--ink)"/><rect x="${sx0+tw/2}" y="${Y(h+Rc)}" width="${tcw}" height="${2*Rc*sc}" fill="var(--stl)" stroke="var(--ink)"/>`;
+ const pl=Math.min(al,70),px=sx0+Math.sin(r.psi*deg)*pl*1.8,py=Y(h)-Math.cos(r.psi*deg)*pl;
+ o+=`<line x1="${sx0}" y1="${Y(h)}" x2="${px}" y2="${py}" stroke="var(--red)" stroke-width="2" marker-end="url(#ah)"/><text x="${sx0}" y="${by+38}" text-anchor="middle">t ${t + (tc>0?` + 2×${tc}`:"")}</text>`;
+ o+=`<text x="${sx0}" y="${Math.max(Math.min(py,by-sh)-12,16)}" text-anchor="middle">ψ ${f(r.psi,0)}°</text>`;
+ s.innerHTML=o;
+}
+
+/* ---------- results ---------- */
+function render(){
+ const L=S.ld,r=calc(cur),gv=gov(r),err=r.wn.some(w=>w[0]==="err");
+ $("#wllTag").textContent=f(L.wll,1)+" t";$("#wllSub").textContent=`${L.nb|0} bottom lug${(L.nb|0)===1?"":"s"}, ${L.top==="single"?"1 top lug":"2 top lugs"}`;
+ if(L.share<100/Math.max(1,L.nb))r.wn.unshift(["warn",`The share on one bottom lug is below an equal split (${f(100/L.nb,0)}%).`]);
+ const fail=gv.u>1||err;
+ $("#vBig").textContent=f(gv.u,2);$("#vBig").className="big"+(fail?" fail":"");
+ const p=$("#vPill");p.textContent=err?"Fix inputs":gv.u>1?"FAIL":gv.u>0.9?"OK, little margin":"OK";p.className="pill"+(err||gv.u>1?" fail":gv.u>0.9?" warn":"");
+ $("#vGov").innerHTML=`Governing: <b>${esc(gv.name)}</b>`;
+ const pr=proof(cur,r);
+ $("#facts").innerHTML=[["Static sling S",f(r.Sst,1)+" kN"],["Design P*",f(r.P,1)+" kN"],["V / H / Fz",`${f(r.V,0)} / ${f(r.H,0)} / ${f(r.Fz,0)}`],["Max ψ allowed",maxOop(cur)],[`Proof ${f(L.proof,1)}×, φ = 1`,f(pr,2)+(pr>1?" yields":"")],["fy / fu",`${r.fy} / ${r.fu}`]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("");
+ $("#msgs").innerHTML=r.wn.map(([k,t])=>`<li class="${k}">${esc(t)}</li>`).join("");
+ const grps=[...new Set(r.ck.map(c=>c.grp))];
+ $("#bars").innerHTML=grps.map(gp=>`<h4>${esc(gp)}</h4>`+r.ck.filter(c=>c.grp===gp).map(c=>{const cl=c.u>1?"f":c.u>0.9?"w":"";return`<div class="bar"><span>${esc(c.name)}</span><i><s class="${cl}" style="width:${Math.min(100,Math.max(0,c.u*100))}%"></s></i><b class="${cl==="f"?"f":""}">${f(c.u,2)}</b></div>`}).join("")).join("");
+ $("#calcH").textContent="Calculation: "+(cur==="top"?"top lug":"bottom lug");
+ $("#calc tbody").innerHTML=grps.map(gp=>`<tr class="grp"><td colspan="7">${esc(gp)}</td></tr>`+r.ck.filter(c=>c.grp===gp).map(c=>{const d=c.unit==="MPa"||c.unit==="kN"?1:c.unit==="kN/mm"?3:c.unit===""?2:c.unit==="kNm"?2:1;return`<tr><td>${esc(c.name)}</td><td>${esc(c.cl)}</td><td class="f">${esc(c.fx)}</td><td class="n">${f(c.dem,d)} ${c.unit}</td><td class="n">${f(c.cap,d)} ${c.unit}</td><td class="n">${f(c.u,2)}</td><td class="res${c.u>1?" fail":""}">${c.u>1?"FAIL":"OK"}</td></tr>`}).join("")).join("");
+ drawLug(r);drawRig();renderBeam();save();
+}
+
+function sheet(){
+ const L=S.ld,P=S.proj,lines=[`LIFTING BEAM LUG DESIGN`,`Project: ${P.name}  No: ${P.num}`,`Designed: ${P.by}  Checked: ${P.chk}  Date: ${P.date}`,``,
+ `Beam WLL ${L.wll} t, beam + rigging ${L.wb} t, γ ${L.gam}, δ ${L.dyn}, proof ${L.proof}×WLL, out of plane ψ ${L.psi}°`,
+ `Top: ${L.top==="single"?"single lug":"two lugs, bridle β "+L.beta+"°"}. Bottom: ${L.nb} lugs, max share ${L.share}%, sling ${L.thb}° from vertical`];
+ {const B=S.beam,r=calcBeam(),gv=gov(r);lines.push("","== LIFTING BEAM ==",`${B.sec==="c"?"Custom":B.sec} d ${B.d} bf ${B.bf} tf ${B.tf} tw ${B.tw}, fy ${B.fyf}, L ${B.L}, bottom spacing ${B.sb}${S.ld.top==="pair"?", top spacing "+B.st:""}, le ${B.le}, αm ${B.am}`,`M* ${f(Math.abs(r.Mmax)/1e3,1)} kNm, V* ${f(r.Vmax,1)} kN, N* ${f(r.Nst,1)} kN`);
+  r.ck.forEach(c=>lines.push(`${c.name} [${c.cl}]\t${f(c.dem,2)} / ${f(c.cap,2)} ${c.unit}\t${f(c.u,2)}\t${c.u>1?"FAIL":"OK"}`));r.wn.forEach(x=>lines.push(`NOTE: ${x[1]}`));lines.push(`Governing: ${gv.name} ${f(gv.u,2)}.`)}
+ for(const w of["top","bot"]){const G=S.lugs[w],r=calc(w),gv=gov(r);
+  lines.push("",`== ${w==="top"?"TOP":"BOTTOM"} LUG ==`,`t ${G.t}, R ${G.R}, Dh ${G.Dh}, h ${G.h}, Lb ${G.Lb}, cheeks ${G.tc>0?G.tc+" mm, Rc "+G.Rc:"none"}, fy/fu ${r.fy}/${r.fu}, pin ${f(r.Dp,1)} mm`,
+  `S ${f(r.Sst,1)} kN, P* ${f(r.P,1)} kN, V ${f(r.V,1)}, H ${f(r.H,1)}, Fz ${f(r.Fz,1)} kN`);
+  r.ck.forEach(c=>lines.push(`${c.name} [${c.cl}]\t${f(c.dem,2)} / ${f(c.cap,2)} ${c.unit}\t${f(c.u,2)}\t${c.u>1?"FAIL":"OK"}`));
+  r.wn.forEach(x=>lines.push(`NOTE: ${x[1]}`));
+  lines.push(`Governing: ${gv.name} ${f(gv.u,2)}. Max out of plane angle ${maxOop(w)}. Proof ratio ${f(proof(w,r),2)}.`);}
+ return lines.join("\n");
+}
+async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);$("#toast").textContent=msg}catch(e){const ta=$("#jsonTa");ta.value=txt;ta.closest("details").open=true;ta.select();$("#toast").textContent="Clipboard blocked here. The text is in the box below, ready to copy."}}
+
+/* ---------- events ---------- */
+function setv(el,obj){const k=el.dataset.k;if(!k||k[0]==="_")return false;obj[k]=el.tagName==="SELECT"?el.value:(el.value===""?0:+el.value);
+ if(k==="sec"&&el.value!=="c"){const u=UB.find(x=>x[0]===el.value);Object.assign(obj,{bf:u[1],tf:u[2],tw:u[3],d:u[4]})}
+ if(k==="sh"&&el.value!=="c"){const s=SH[+el.value];Object.assign(obj,{shW:s[0],shP:s[1],shJ:s[2]})}
+ return true}
+$("#ldIn").addEventListener("input",e=>{if(e.target.tagName!=="SELECT"&&setv(e.target,S.ld))render()});
+$("#ldIn").addEventListener("change",e=>{if(e.target.tagName==="SELECT"&&setv(e.target,S.ld)){renderLd();renderBm();render()}});
+$("#lugIn").addEventListener("input",e=>{const G=S.lugs[cur];if(e.target.tagName==="SELECT"||!setv(e.target,G))return;
+ const r=$("#g__fy");if(r){const m=mat(G.gr,+G.t,G);r.value=`${m.fy} / ${m.fu}`}render()});
+$("#lugIn").addEventListener("change",e=>{const G=S.lugs[cur],k=e.target.dataset.k;
+ if(e.target.tagName==="SELECT"){setv(e.target,G);renderLug();render();$("#g_"+k)?.focus()}
+ else if(k==="tc"&&(+G.tc>0)!==!!$("#g_Rc")){if(+G.tc>0&&!(+G.Rc>G.Dh/2))G.Rc=Math.round(Math.min(G.R,G.Dh/2+15));renderLug();render()}});
+$("#bmIn").addEventListener("input",e=>{if(e.target.tagName!=="SELECT"&&setv(e.target,S.beam))render()});
+$("#bmIn").addEventListener("change",e=>{if(e.target.tagName==="SELECT"&&setv(e.target,S.beam)){renderBm();renderLug();render()}});
+for(const [b,w] of[["#bTop","top"],["#bBot","bot"]])$(b).addEventListener("click",()=>{cur=w;$("#bTop").setAttribute("aria-pressed",w==="top");$("#bBot").setAttribute("aria-pressed",w==="bot");renderLug();render()});
+$("#cpSheet").addEventListener("click",()=>copy(sheet(),"Calc sheet copied. It pastes into Word, Excel or an email."));
+$("#print").addEventListener("click",()=>{try{window.print()}catch(e){$("#toast").textContent="Printing is blocked here. Use Copy calc sheet instead."}});
+$("#cpJson").addEventListener("click",()=>copy(JSON.stringify(S),"Inputs copied."));
+$("#ldJson").addEventListener("click",()=>{try{const s=JSON.parse($("#jsonTa").value);if(!s.ld||!s.lugs)throw 0;S=merge(s);boot();$("#toast").textContent="Inputs loaded."}catch(e){$("#toast").textContent="That text is not a saved set of inputs."}});
+$("#reset").addEventListener("click",()=>{prev=clone(S);S=clone(DEF);boot();$("#undo").hidden=false;$("#toast").textContent="Reset to the example."});
+$("#undo").addEventListener("click",()=>{if(prev){S=prev;prev=null;boot();$("#undo").hidden=true;$("#toast").textContent="Restored."}});
+function boot(){PROJ.forEach(([k])=>$("#p_"+k).value=S.proj[k]||"");renderLd();renderBm();renderLug();render()}
+const ro=new ResizeObserver(()=>{drawRig();drawLug(calc(cur));drawBeam(calcBeam())});ro.observe($("#rigfig"));ro.observe($("#bmfig"));ro.observe($("#lugfig"));
+boot();
+}
+</script>
+</body>
+</html>
