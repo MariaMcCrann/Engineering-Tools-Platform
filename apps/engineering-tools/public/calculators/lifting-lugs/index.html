@@ -191,7 +191,7 @@ const BOLT={12:[84.3,76.2,113],16:[157,144,201],20:[245,225,314],24:[353,324,452
 const UB=[["150UB14.0",75,7,5,150],["150UB18.0",75,9.5,6,155],["180UB16.1",90,7,4.5,173],["180UB18.1",90,8,5,175],["180UB22.2",90,10,6,179],["200UB18.2",99,7,4.5,198],["200UB22.3",133,7,5,202],["200UB25.4",133,7.8,5.8,203],["200UB29.8",134,9.6,6.3,207],["250UB25.7",124,8,5,248],["250UB31.4",146,8.6,6.1,252],["250UB37.3",146,10.9,6.4,256],["310UB32.0",149,8,5.5,298],["310UB40.4",165,10.2,6.1,304],["310UB46.2",166,11.8,6.7,307],["360UB44.7",171,9.7,6.9,352],["360UB50.7",171,11.5,7.3,356],["360UB56.7",172,13,8,359],["410UB53.7",178,10.9,7.6,403],["410UB59.7",178,12.8,7.8,406],["460UB67.1",190,12.7,8.5,454],["460UB74.6",190,14.5,9.1,457],["460UB82.1",191,16,9.9,460],["530UB82.0",209,13.2,9.6,528],["530UB92.4",209,15.6,10.2,533],["610UB101",228,14.8,10.6,602],["610UB113",228,17.3,11.2,607],["610UB125",229,19.6,11.9,612]];
 const lugBase={gr:"250",fy:250,fu:410,conn:"shackle",sh:"6",shW:8.5,shP:28.7,shJ:42.9,Dp:30,fyp:300,tcl:12,gap:2,att:"weld",wt:"fillet",leg:8,fuw:"480",cat:"SP",bolt:"20",bgr:"8.8",thr:"N",nx:2,ny:2,sx:110,sy:130,tp:20,Lp:200,pry:1.25,ori:"long"};
 const DEF={proj:{name:"McEwan Bridge lifting beam",num:"",by:"",chk:"",date:""},
- ld:{mode:"auto",wll:6,wb:0.4,gam:1.5,dyn:1.25,proof:2,top:"single",beta:60,nb:2,share:50,thb:0,psi:5},
+ ld:{mode:"auto",systemMass:70,beamShare:50,topShare:50,loadBasis:"perBeam",wll:6,wb:0.4,gam:1.5,dyn:1.25,proof:2,top:"single",beta:60,nb:2,share:50,thb:0,psi:5},
  beam:{sec:"310UB40.4",d:304,bf:165,tf:10.2,tw:6.1,fyf:300,L:3000,sb:2600,st:1200,le:3000,am:1},
  lugs:{top:{...lugBase,t:20,R:50,Dh:31,h:70,Lb:180,tc:6,Rc:40},
        bot:{...lugBase,t:20,R:40,Dh:25,h:55,Lb:120,tc:0,Rc:0,sh:"4",shW:4.75,shP:22.4,shJ:31.8,leg:6}}};
@@ -211,8 +211,9 @@ function mat(gr,t,G){
 }
 
 const clamped=L=>L.mode==="clamped"||(L.mode!=="suspended"&&L.nb===0);
+const payload=L=>clamped(L)&&L.loadBasis==="system"?L.systemMass*L.beamShare/100:L.wll;
 function sling(w,L){
- if(w==="top"){const Wt=(L.wll+L.wb)*g;if(L.top==="single")return{S:Wt,th:0};const th=L.beta/2;return{S:Wt/(2*Math.cos(th*deg)),th}}
+ if(w==="top"){const Wt=(payload(L)+L.wb)*g;if(L.top==="single")return{S:Wt,th:0};const th=L.beta/2;return{S:Wt*(clamped(L)?L.topShare/100:0.5)/Math.cos(th*deg),th}}
  return{S:L.wll*g*(L.share/100)/Math.cos(L.thb*deg),th:+L.thb};
 }
 
@@ -233,6 +234,7 @@ function calc(w,psiO){
  if(h<R)wn.push(["warn","Hole centre height h is less than R, so the head runs into the flange. Increase h."]);
  if(tc>0&&(Rc>R||bc<=0))wn.push(["err","Cheek radius Rc must sit between Dh/2 and R."]);
 
+ if(clamped(L)&&(!(payload(L)>0)|| (L.loadBasis==="system"&&!(L.beamShare>0&&L.beamShare<=100))||(L.top==="pair"&&!(L.topShare>=50&&L.topShare<=100))))wn.push(["err","Invalid payload or load share. Upper pair maximum share must be 50–100%."]); 
  const g1="Lug plate";
  const An=2*b*t+4*bc*tc;
  add(g1,"Net section at hole","AS 4100 7.2",P,0.9*Math.min(An*fy,0.85*An*fu)/1000,"kN",`An = 2b·t + 4bc·tc = ${f(An,0)} mm²; φNt = 0.9 × min(An·fy, 0.85·An·fu)`,0.9);
@@ -261,6 +263,7 @@ function calc(w,psiO){
   add(g2,"Pin bending","AS 4100 5.2, Zp = d³/6",M/1000,0.9*fyp*Dp**3/6/1e6,"kNm",`M* = P*/8 × (t + 4g + 2tcl) = ${f(M/1000,2)} kNm`,0.9);
  }
 
+ let weldSizing=null;
  const g3=G.att==="bolted"?"Weld, lug to base plate":"Weld, lug to beam flange";
  const B=S.beam,tf=+B.tf,tw=+B.tw,fyf=+B.fyf,tp=+G.tp;
  const thick=Math.max(t,G.att==="bolted"?tp:tf);
@@ -268,6 +271,8 @@ function calc(w,psiO){
   const leg=+G.leg,tw_=0.707*leg,phw=G.cat==="SP"?0.8:0.6,vw=phw*0.6*(+G.fuw)*tw_/1000,d=t+tw_;
   const vn=V/(2*Lb)+3*H*h/(Lb*Lb)+Fz*h/(Lb*d),vl=H/(2*Lb),vt=Fz/(2*Lb),v=Math.hypot(vn,vl,vt);
   add(g3,`${leg} mm fillet both sides`,"AS 4100 9.7.3.10",v,vw,"kN/mm",`v = √(vn² + vl² + vt²), vn = ${f(vn,3)}; φvw = ${phw} × 0.6 × ${G.fuw} × ${f(tw_,2)}`,phw,"str",true);
+  const ratioAt=s=>Math.hypot(V/(2*Lb)+3*H*h/(Lb*Lb)+Fz*h/(Lb*(t+0.707*s)),vl,vt)/(phw*0.6*(+G.fuw)*0.707*s/1000);
+  let lo=0,hi=1000; if(Lb>0&&t>0&&ratioAt(hi)<=1){for(let i=0;i<60;i++){const mid=(lo+hi)/2;if(ratioAt(mid)>1)lo=mid;else hi=mid;} weldSizing={leg:hi,throat:0.707*hi,adopted:leg};}
   const mn=thick<=3?2*thick:thick<=7?3:thick<=10?4:thick<=15?5:6;
   if(leg<mn)wn.push(["warn",`Fillet ${leg} mm is below the AS 4100 Table 9.7.3.2 minimum of ${mn} mm for ${thick} mm material.`]);
   if(leg>t)wn.push(["warn","Fillet leg is larger than the lug thickness."]);
@@ -299,7 +304,10 @@ function calc(w,psiO){
   add(g4,"Flange local bending","AISC 360 J10.1",V,0.9*6.25*fyf*tf*tf/1000,"kN",`0.9 × 6.25 × fy × tf² (no AS 4100 equivalent)`,0.9);
   add(g4,"Web yielding under lug","AS 4100 5.13.3 dispersion",V,0.9*1.25*(t+5*tf)*tw*fyf/1000,"kN",`b = t + 5tf = ${f(t+5*tf,0)} mm. If this fails, add a stiffener under the lug.`,0.9);
  }
- return{Sst,P,V,H,Fz,th,psi,ck,wn,Dp,jaw,fy,fu,b,tt,An};
+ if(weldSizing){wn.push(["warn",`Calculated strength-only fillet leg ${f(weldSizing.leg,2)} mm; throat ${f(weldSizing.throat,2)} mm; adopted ${f(weldSizing.adopted,1)} mm. Effective length, fabrication and fatigue require verification.`]);}
+ if(G.att==="weld"&&G.ori==="long"&&G.wt==="fillet"&&Lb>0&&tf>0&&tw>0&&fyf>0){const arm=Math.max(0,(t+0.707*G.leg-tw)/2),row=V/2+Math.abs(Fz*h/(t+0.707*G.leg));const md=row*arm/1000,mc=0.9*fyf*Lb*tf*tf/4/1e6;wn.push(["warn",`Indicative transverse flange strip screen: moment ${f(md,2)} kNm / plastic strip resistance ${f(mc,2)} kNm (ratio ${f(md/mc,2)}). Assumes uniform longitudinal transfer, ignores root radius and longitudinal stress variation; not a validated connection check.`]);}
+ wn.push(["warn","NOT ASSESSED: complete local flange bending, flange-to-web transfer (including root stresses), local web stability, stiffener design, fatigue and shackle angular rating. Independent engineering verification required before fabrication or lifting."]); 
+ return{Sst,P,V,H,Fz,th,psi,ck,wn,Dp,jaw,fy,fu,b,tt,An,weldSizing};
 }
 
 const gov=r=>r.ck.reduce((a,c)=>c.u>a.u?c:a,{u:0,name:"–"});
@@ -374,7 +382,7 @@ function renderBeam(){
  if(clamped(S.ld)){ $("#bBig").textContent="—";$("#bBig").className="big";$("#bPill").textContent="NOT ASSESSED";$("#bPill").className="pill warn";$("#bGov").textContent="Use the detailed Lifting Beams tool for clamped payload and verified restraint.";$("#bFacts").innerHTML="";$("#bMsgs").innerHTML="<li class=\"warn\">Global beam, clamp load transfer and restraint require separate verification. Lug results alone do not establish system WLL.</li>";$("#bcalc tbody").innerHTML="";$("#bsv").innerHTML="";return; }
  const r=calcBeam(),gv=gov(r),err=r.wn.some(w=>w[0]==="err");
  $("#bBig").textContent=f(gv.u,2);$("#bBig").className="big"+(gv.u>1||err?" fail":"");
- const p=$("#bPill");p.textContent=err?"Fix inputs":gv.u>1?"FAIL":gv.u>0.9?"OK, little margin":"OK";p.className="pill"+(err||gv.u>1?" fail":gv.u>0.9?" warn":"");
+ const p=$("#bPill");p.textContent=err?"Fix inputs":gv.u>1?"FAIL":"CHECKS ONLY — REVIEW";p.className="pill"+(err||gv.u>1?" fail":" warn");
  $("#bGov").innerHTML=`Governing: <b>${esc(gv.name)}</b>`;
  $("#bFacts").innerHTML=[["Max moment M*",f(Math.abs(r.Mmax)/1e3,1)+" kNm"],["Max shear V*",f(r.Vmax,1)+" kN"],["Axial N*",f(r.Nst,1)+" kN"],["φMs / φMb",`${f(0.9*r.Ms,0)} / ${f(0.9*r.Mb,0)}`],["Self weight",f(r.p.A*7.85e-6*r.Lm,0)+" kg"]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("");
  $("#bMsgs").innerHTML=r.wn.map(([k,t])=>`<li class="${k}">${esc(t)}</li>`).join("");
@@ -392,7 +400,7 @@ function field(id,o,v){
  if(o.opts)return`<div><label for="${id}">${o.l}</label><select id="${id}" data-k="${o.k}">${o.opts.map(([val,t])=>`<option value="${val}"${String(v)===String(val)?" selected":""}>${esc(t)}</option>`).join("")}</select></div>`;
  return`<div><label for="${id}">${o.l}${o.u?` <span class="u">${o.u}</span>`:""}</label><input id="${id}" data-k="${o.k}" ${o.ro?'type="text" readonly':'type="number" inputmode="decimal" step="any"'} value="${esc(v)}"></div>`;
 }
-const LD=[{k:"mode",l:"Payload connection",opts:[["auto","Automatic (zero bottom lugs = clamped)"],["clamped","Clamped deck — no bottom lugs"],["suspended","Suspended — bottom lugs"]]},{k:"wll",l:"Load (beam WLL)",u:"t"},{k:"wb",l:"Beam + rigging below top lug",u:"t"},{k:"gam",l:"Load factor γ",u:""},{k:"dyn",l:"Dynamic factor δ",u:""},{k:"proof",l:"Proof load × WLL",u:""},{k:"psi",l:"Out of plane sling angle",u:"°"},
+const LD=[{k:"mode",l:"Payload connection",opts:[["auto","Automatic (zero bottom lugs = clamped)"],["clamped","Clamped deck — no bottom lugs"],["suspended","Suspended — bottom lugs"]]},{k:"loadBasis",l:"Payload input basis",opts:[["perBeam","Payload per beam"],["system","Total system payload"]],show:L=>clamped(L)},{k:"systemMass",l:"Total system payload",u:"t",show:L=>clamped(L)&&L.loadBasis==="system"},{k:"beamShare",l:"Maximum payload share on one beam",u:"%",show:L=>clamped(L)&&L.loadBasis==="system"},{k:"wll",l:"Load (beam WLL)",u:"t",show:L=>!clamped(L)||L.loadBasis!=="system"},{k:"topShare",l:"Maximum vertical load share on one upper lug",u:"%",show:L=>clamped(L)&&L.top==="pair"},{k:"wb",l:"Beam + rigging below top lug",u:"t"},{k:"gam",l:"Load factor γ",u:""},{k:"dyn",l:"Dynamic factor δ",u:""},{k:"proof",l:"Proof load × WLL",u:""},{k:"psi",l:"Out of plane sling angle",u:"°"},
  {k:"top",l:"Top rigging",opts:[["single","Single top lug to hook"],["pair","Two top lugs, 2-leg bridle"]]},{k:"beta",l:"Bridle included angle β",u:"°",show:L=>L.top==="pair"},
  {k:"nb",l:"Number of bottom lugs",u:"",show:L=>L.mode!=="clamped"},{k:"share",l:"Max share on one bottom lug",u:"%",show:L=>!clamped(L)},{k:"thb",l:"Bottom sling angle from vertical",u:"°",show:L=>!clamped(L)}];
 function renderLd(){
@@ -430,7 +438,7 @@ function drawRig(){
  const hx=(bx0+bx1)/2;
  o+=`<path d="M${hx} ${hy-14} v8 a10 10 0 1 0 10 10" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
  tl.forEach(x=>{o+=`<line x1="${hx}" y1="${hy+18}" x2="${x}" y2="${by-14}" stroke="var(--mut)" stroke-width="2"/><path d="M${x-9} ${by} L${x-6} ${by-12} A7 7 0 0 1 ${x+6} ${by-12} L${x+9} ${by}Z" fill="var(--brand)" stroke="var(--ink)"/>`});
- if(clamped(L)){const y=by+bh+8; o+=`<rect x="${bx0+8}" y="${y}" width="${bx1-bx0-16}" height="${H*.16}" fill="var(--stl)" stroke="var(--ink)"/><text x="${hx}" y="${y+H*.10}" text-anchor="middle">${f(L.wll,1)} t clamped payload</text><text x="${hx}" y="${H*.92}" text-anchor="middle">Clamp positions not modelled</text>`;s.innerHTML=o;$("#rigNote").textContent=`Top static sling force per lug: ${f(top.S,1)} kN at ${f(top.th,1)}°. P* = ${f(L.gam*L.dyn,3)} × S. No bottom lugs; clamp connection not assessed.`;return;}
+ if(clamped(L)){const y=by+bh+8; o+=`<rect x="${bx0+8}" y="${y}" width="${bx1-bx0-16}" height="${H*.16}" fill="var(--stl)" stroke="var(--ink)"/><text x="${hx}" y="${y+H*.10}" text-anchor="middle">${f(payload(L),1)} t clamped payload</text><text x="${hx}" y="${H*.92}" text-anchor="middle">Clamp positions not modelled</text>`;s.innerHTML=o;$("#rigNote").textContent=`Top static sling force per lug: ${f(top.S,1)} kN at ${f(top.th,1)}°. P* = ${f(L.gam*L.dyn,3)} × S. No bottom lugs; clamp connection not assessed.`;return;}
  const ly=H*0.8,lw=(bx1-bx0)*0.8,lx=(bx0+bx1)/2-lw/2;
  const bl=[...Array(nb)].map((_,i)=>nb===1?XB(0):XB(-Bm.sb/2+i*Bm.sb/(nb-1)));
  const off=Math.tan(Math.min(L.thb,60)*deg)*(ly-by-bh);
@@ -478,14 +486,14 @@ function drawLug(r){
 /* ---------- results ---------- */
 function render(){
  const L=S.ld;$("#bBot").hidden=clamped(L);if(clamped(L)&&cur==="bot"){cur="top";$("#bTop").setAttribute("aria-pressed","true");$("#bBot").setAttribute("aria-pressed","false");renderLug()}const r=calc(cur),gv=gov(r),err=r.wn.some(w=>w[0]==="err");
- $("#wllTag").textContent=f(L.wll,1)+" t";$("#wllSub").textContent=`${clamped(L)?"Clamped payload — no bottom lugs":(L.nb|0)+" bottom lugs"}, ${L.top==="single"?"1 top lug":"2 top lugs"}`;
+ $("#wllTag").textContent=f(payload(L),1)+" t";$("#wllSub").textContent=`${clamped(L)?"Clamped payload — no bottom lugs":(L.nb|0)+" bottom lugs"}, ${L.top==="single"?"1 top lug":"2 top lugs"}`;
  if(!clamped(L)&&L.share<100/Math.max(1,L.nb))r.wn.unshift(["warn",`The share on one bottom lug is below an equal split (${f(100/L.nb,0)}%).`]);
  const fail=gv.u>1||err;
  $("#vBig").textContent=f(gv.u,2);$("#vBig").className="big"+(fail?" fail":"");
  const p=$("#vPill");p.textContent=err?"Fix inputs":gv.u>1?"FAIL":gv.u>0.9?"OK, little margin":"OK";p.className="pill"+(err||gv.u>1?" fail":gv.u>0.9?" warn":"");
  $("#vGov").innerHTML=`Governing: <b>${esc(gv.name)}</b>`;
  const pr=proof(cur,r);
- $("#facts").innerHTML=[["Static sling S",f(r.Sst,1)+" kN"],["Design P*",f(r.P,1)+" kN"],["V / H / Fz",`${f(r.V,0)} / ${f(r.H,0)} / ${f(r.Fz,0)}`],["Max ψ allowed",maxOop(cur)],[`Proof ${f(L.proof,1)}×, φ = 1`,f(pr,2)+(pr>1?" yields":"")],["fy / fu",`${r.fy} / ${r.fu}`]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("");
+ $("#facts").innerHTML=[["Static sling S",f(r.Sst,1)+" kN"],["Design P*",f(r.P,1)+" kN"],["V / H / Fz",`${f(r.V,0)} / ${f(r.H,0)} / ${f(r.Fz,0)}`],["Calculated angle limit (partial)",maxOop(cur)],...(r.weldSizing?[["Required fillet leg (strength only)",f(r.weldSizing.leg,2)+" mm"],["Required throat (strength only)",f(r.weldSizing.throat,2)+" mm"],["Adopted fillet leg",f(r.weldSizing.adopted,1)+" mm"]]:[]),[`Proof ${f(L.proof,1)}×, φ = 1`,f(pr,2)+(pr>1?" yields":"")],["fy / fu",`${r.fy} / ${r.fu}`]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("");
  $("#msgs").innerHTML=r.wn.map(([k,t])=>`<li class="${k}">${esc(t)}</li>`).join("");
  const grps=[...new Set(r.ck.map(c=>c.grp))];
  $("#bars").innerHTML=grps.map(gp=>`<h4>${esc(gp)}</h4>`+r.ck.filter(c=>c.grp===gp).map(c=>{const cl=c.u>1?"f":c.u>0.9?"w":"";return`<div class="bar"><span>${esc(c.name)}</span><i><s class="${cl}" style="width:${Math.min(100,Math.max(0,c.u*100))}%"></s></i><b class="${cl==="f"?"f":""}">${f(c.u,2)}</b></div>`}).join("")).join("");
@@ -496,7 +504,7 @@ function render(){
 
 function sheet(){
  const L=S.ld,P=S.proj,lines=[`LIFTING BEAM LUG DESIGN`,`Project: ${P.name}  No: ${P.num}`,`Designed: ${P.by}  Checked: ${P.chk}  Date: ${P.date}`,``,
- `Beam WLL ${L.wll} t, beam + rigging ${L.wb} t, γ ${L.gam}, δ ${L.dyn}, proof ${L.proof}×WLL, out of plane ψ ${L.psi}°`,
+ `Beam payload ${payload(L)} t, input basis ${L.loadBasis}, system mass ${L.systemMass} t, beam share ${L.beamShare}%, upper lug share ${L.topShare}% (system/share fields apply in clamped mode only), beam + rigging ${L.wb} t, γ ${L.gam}, δ ${L.dyn}, proof ${L.proof}×WLL, out of plane ψ ${L.psi}°`,
  `Top: ${L.top==="single"?"single lug":"two lugs, bridle β "+L.beta+"°"}. ${clamped(L)?"Clamped payload — no bottom lugs; clamp connection not assessed.":`Bottom: ${L.nb} lugs, max share ${L.share}%, sling ${L.thb}° from vertical`}`];
  if(clamped(L)){lines.push("","== LIFTING BEAM ==","NOT ASSESSED — use detailed lifting beam assessment; clamp load transfer and restraint require verification.")}else{const B=S.beam,r=calcBeam(),gv=gov(r);lines.push("","== LIFTING BEAM ==",`${B.sec==="c"?"Custom":B.sec} d ${B.d} bf ${B.bf} tf ${B.tf} tw ${B.tw}, fy ${B.fyf}, L ${B.L}, bottom spacing ${B.sb}${S.ld.top==="pair"?", top spacing "+B.st:""}, le ${B.le}, αm ${B.am}`,`M* ${f(Math.abs(r.Mmax)/1e3,1)} kNm, V* ${f(r.Vmax,1)} kN, N* ${f(r.Nst,1)} kN`);
   r.ck.forEach(c=>lines.push(`${c.name} [${c.cl}]\t${f(c.dem,2)} / ${f(c.cap,2)} ${c.unit}\t${f(c.u,2)}\t${c.u>1?"FAIL":"OK"}`));r.wn.forEach(x=>lines.push(`NOTE: ${x[1]}`));lines.push(`Governing: ${gv.name} ${f(gv.u,2)}.`)}
