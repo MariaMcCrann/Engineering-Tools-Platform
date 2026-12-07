@@ -223,3 +223,10 @@ td small { color:#96a0ad; font-weight:400; }
 .dchk-section > summary{cursor:pointer;display:list-item;list-style-position:inside}.dchk-section > summary h3{display:inline-flex;width:calc(100% - 24px);vertical-align:middle;margin:0}.dchk-section[open] > summary{margin-bottom:16px}
 
 .handbook-document-actions{display:flex;gap:16px;margin-top:8px}.handbook-document-actions a{color:#267a8a;font-weight:600;font-size:13px}
+
+/* Shared calculator navigation, including narrow screens. */
+.dashboard-return{position:sticky;top:0;z-index:20;display:flex;align-items:center;padding:8px 18px;background:#f1f3f7;border-bottom:1px solid #ccd6e3;}
+.dashboard-return button,.dashboard-return a{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid #9aafca;border-radius:6px;background:#fff;color:#29486f;font:600 14px system-ui,sans-serif;text-decoration:none;cursor:pointer;}
+.dashboard-return button:focus-visible,.dashboard-return a:focus-visible{outline:2px solid #2f73d8;outline-offset:2px;}
+@media(prefers-color-scheme:dark){.dashboard-return{background:#202631;border-color:#46546a}.dashboard-return button,.dashboard-return a{background:#293548;color:#e6efff;border-color:#657994}}
+@media print{.dashboard-return{display:none!important}}
