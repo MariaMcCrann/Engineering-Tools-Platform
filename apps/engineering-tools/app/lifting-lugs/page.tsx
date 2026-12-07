@@ -9,7 +9,8 @@ export const metadata = {
 export default function LiftingLugsPage() {
   return <main className="app-shell" style={{ display: "block" }}>
     <section className="workspace" style={{ marginLeft: 0, width: "100%" }}>
-      <header className="hub-header"><span>Lifting Lugs</span><Link href="/">All engineering tools</Link></header>
+      <nav className="dashboard-return" aria-label="Dashboard navigation"><Link href="/">← Back to Dashboard</Link></nav>
+      <header className="hub-header"><span>Lifting Lugs</span></header>
       <LiftingLugTool />
     </section>
   </main>;
