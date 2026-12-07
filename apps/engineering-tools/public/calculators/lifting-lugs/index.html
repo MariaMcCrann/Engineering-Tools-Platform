@@ -46,7 +46,9 @@ legend{font-family:"Barlow Condensed";font-weight:700;font-size:20px;padding:0 8
 .loads{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:start}
 .fig{position:relative;min-height:300px;background:var(--pan);border-radius:6px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
-svg text{font:14px Barlow,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--pan);stroke-width:4px}
+svg text{font:600 14px Barlow,system-ui,sans-serif;fill:#15181d;stroke:none;paint-order:normal}
+@media(prefers-color-scheme:dark){svg text{fill:#ecebe6}}
+@media(max-width:600px){svg text{font-size:13px}.loads .grid2{grid-template-columns:minmax(0,1fr)}select{min-width:0;max-width:100%}}
 .seg{display:flex;gap:0;border:2px solid var(--navy);border-radius:6px;width:max-content;max-width:100%;overflow:hidden;margin-bottom:18px}
 .seg button{font:600 17px Barlow;min-height:44px;padding:8px 22px;border:0;background:var(--bg);color:var(--ink);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--navy);color:var(--bg)}
