@@ -160,11 +160,15 @@ textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,Menlo,monospace;
    <button class="btn pri" id="cpSheet">Copy calc sheet (beam and both lugs)</button>
    <button class="btn" id="cpJson">Copy inputs</button>
    <button class="btn" id="print">Print</button>
+   <button class="btn" id="saveProject">Save project</button>
+   <button class="btn" id="exportProject">Download project</button>
+   <button class="btn" id="importProject">Open project file</button>
+   <input type="file" id="projectFile" accept=".json,application/json" hidden>
    <button class="btn" id="reset">Reset to example</button>
    <button class="btn" id="undo" hidden>Undo reset</button>
   </div>
   <div id="toast" role="status"></div>
-  <details><summary>Load saved inputs</summary><p class="note">Paste inputs copied with "Copy inputs", then load. Inputs also stay in this browser between visits.</p><textarea id="jsonTa" aria-label="Saved inputs"></textarea><div class="btns"><button class="btn" id="ldJson">Load these inputs</button></div></details>
+  <details open><summary>Saved projects (this browser)</summary><p class="note">Named snapshots are stored on this device only. Download a project file for backup or sharing.</p><div class="btns"><select id="projectList" aria-label="Saved projects"></select><button class="btn" id="openProject">Open selected</button><button class="btn" id="deleteProject">Delete selected</button></div></details><details><summary>Load saved inputs</summary><p class="note">Paste inputs copied with "Copy inputs", then load. Inputs also stay in this browser between visits.</p><textarea id="jsonTa" aria-label="Saved inputs"></textarea><div class="btns"><button class="btn" id="ldJson">Load these inputs</button></div></details>
  </div>
 </section>
 
@@ -539,6 +543,17 @@ $("#cpJson").addEventListener("click",()=>copy(JSON.stringify(S),"Inputs copied.
 $("#ldJson").addEventListener("click",()=>{try{const s=JSON.parse($("#jsonTa").value);if(!s.ld||!s.lugs)throw 0;S=merge(s);boot();$("#toast").textContent="Inputs loaded."}catch(e){$("#toast").textContent="That text is not a saved set of inputs."}});
 $("#reset").addEventListener("click",()=>{prev=clone(S);S=clone(DEF);boot();$("#undo").hidden=false;$("#toast").textContent="Reset to the example."});
 $("#undo").addEventListener("click",()=>{if(prev){S=prev;prev=null;boot();$("#undo").hidden=true;$("#toast").textContent="Restored."}});
+const projectKey="lugtool.projects.v1";
+function readProjects(){const raw=localStorage.getItem(projectKey);const list=raw?JSON.parse(raw):[];if(!Array.isArray(list))throw Error("Invalid saved projects");return list;}
+function refreshProjects(){const sel=$("#projectList");sel.replaceChildren();try{for(const p of readProjects()){const o=document.createElement("option");o.value=p.id;o.textContent=p.name+" — "+new Date(p.saved).toLocaleString();sel.append(o);}}catch(e){$("#toast").textContent="Saved project storage unavailable.";}}
+function restoreProject(data){if(!data||!data.ld||!data.beam||!data.lugs||!data.lugs.top||!data.lugs.bot||!data.proj)throw Error("Invalid project");if(!confirm("Replace current inputs with this saved project?"))return;prev=clone(S);S=merge(data);cur="top";$("#bTop").setAttribute("aria-pressed","true");$("#bBot").setAttribute("aria-pressed","false");boot();$("#undo").hidden=false;$("#toast").textContent="Project opened.";}
+$("#saveProject").addEventListener("click",()=>{try{const name=prompt("Save project as (use a new name for a separate revision)",[S.proj.num,S.proj.name].filter(Boolean).join(" — ")||"Lifting lug design");if(!name||!name.trim())return;const list=readProjects(),p={id:Date.now().toString()+"-"+Math.random().toString(36).slice(2),name:name.trim(),saved:new Date().toISOString(),data:clone(S)};list.push(p);localStorage.setItem(projectKey,JSON.stringify(list));refreshProjects();$("#projectList").value=p.id;$("#toast").textContent="Project saved in this browser.";}catch(e){$("#toast").textContent="Project could not be saved. Download a project file instead.";}});
+$("#openProject").addEventListener("click",()=>{try{const p=readProjects().find(p=>p.id===$("#projectList").value);if(p)restoreProject(p.data);}catch(e){$("#toast").textContent="Could not open project.";}});
+$("#deleteProject").addEventListener("click",()=>{try{const id=$("#projectList").value;if(!id||!confirm("Delete selected saved project?"))return;localStorage.setItem(projectKey,JSON.stringify(readProjects().filter(p=>p.id!==id)));refreshProjects();$("#toast").textContent="Saved project deleted.";}catch(e){$("#toast").textContent="Could not delete project.";}});
+$("#exportProject").addEventListener("click",()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=([S.proj.num,S.proj.name].filter(Boolean).join("-")||"lifting-lug-project").replace(/[^a-zA-Z0-9_-]/g,"_")+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+$("#importProject").addEventListener("click",()=>$("#projectFile").click());
+$("#projectFile").addEventListener("change",async e=>{try{const file=e.target.files[0];if(file)restoreProject(JSON.parse(await file.text()));}catch(err){$("#toast").textContent="Invalid project file.";}finally{e.target.value="";}});
+refreshProjects();
 function boot(){PROJ.forEach(([k])=>$("#p_"+k).value=S.proj[k]||"");renderLd();renderBm();renderLug();render()}
 const ro=new ResizeObserver(()=>{drawRig();drawLug(calc(cur));if(!clamped(S.ld))drawBeam(calcBeam())});ro.observe($("#rigfig"));ro.observe($("#bmfig"));ro.observe($("#lugfig"));
 boot();
