@@ -141,6 +141,12 @@ export default function Home() {
 
   const saveProject = (project: SavedProject) => {
     let inputs = toolRoot.current ? captureProjectInputs(toolRoot.current) : [];
+    if(project.toolView==="lifting-beams"){
+      const raw=localStorage.getItem("lifting-beam-v1");
+      try { const data=JSON.parse(raw||"null"); if(!Array.isArray(data?.loads)||data.loads.length>30)throw Error(); }
+      catch {window.alert("Beam calculator is not ready. Wait for it to load before saving.");return;}
+      inputs=[{index:0,tag:"TEXTAREA",type:"textarea",key:"beam-state-v1",value:raw!}];
+    }
     if(project.toolView==="lifting-lugs"){
       const raw=localStorage.getItem("lugtool.v1");
       if(!raw){window.alert("Calculator is not ready. Wait for it to load before saving.");return;}
@@ -155,7 +161,7 @@ export default function Home() {
     });
   };
   useEffect(() => {
-    if(!activeProject?.inputs?.length || !toolRoot.current || view!==activeProject.toolView || view==="lifting-lugs")return;
+    if(!activeProject?.inputs?.length || !toolRoot.current || view!==activeProject.toolView || view==="lifting-lugs" || view==="lifting-beams")return;
     const restore=()=>{
       if (toolRoot.current) restoreProjectInputs(toolRoot.current, activeProject.inputs ?? []);
     };
@@ -181,11 +187,11 @@ export default function Home() {
     <header className="hub-header"><span>{label}</span><SaveProjectControl toolView={key} toolLabel={label} onSave={saveProject} existing={activeProject?.toolView===key?activeProject:undefined} /></header>
   );
 
-  const selectedTool = view === "saved-projects" ? <SavedProjectsPanel projects={savedProjects} onOpen={(project) => {if(project.toolView==="lifting-lugs"){try{const raw=project.inputs?.find(x=>x.key==="lug-state-v1")?.value;const data=JSON.parse(raw||"null");if(!data?.ld||!data?.beam||!data?.lugs?.top||!data?.lugs?.bot||!data?.proj)throw Error();localStorage.setItem("lugtool.v1",raw!);}catch{window.alert("Invalid lifting lug project. Existing calculator inputs were not replaced.");return;}}setActiveProject(project);setProjectRevision(v=>v+1);setView(project.toolView as ViewKey);}} onImport={(project) => {
+  const selectedTool = view === "saved-projects" ? <SavedProjectsPanel projects={savedProjects} onOpen={(project) => {if(project.toolView==="lifting-beams"){try{const raw=project.inputs?.find(x=>x.key==="beam-state-v1")?.value;const data=JSON.parse(raw||"null");if(!Array.isArray(data?.loads)||data.loads.length>30||!data.loads.every((l: {type:string;mass:number;width:number;center:number})=>l&&["udl","point"].includes(l.type)&&[l.mass,l.width,l.center].every(Number.isFinite)))throw Error();localStorage.setItem("lifting-beam-v1",raw!);}catch{window.alert("Invalid lifting beam project. Existing calculator inputs were not replaced.");return;}}if(project.toolView==="lifting-lugs"){try{const raw=project.inputs?.find(x=>x.key==="lug-state-v1")?.value;const data=JSON.parse(raw||"null");if(!data?.ld||!data?.beam||!data?.lugs?.top||!data?.lugs?.bot||!data?.proj)throw Error();localStorage.setItem("lugtool.v1",raw!);}catch{window.alert("Invalid lifting lug project. Existing calculator inputs were not replaced.");return;}}setActiveProject(project);setProjectRevision(v=>v+1);setView(project.toolView as ViewKey);}} onImport={(project) => {
       const next = [...savedProjects, project];
       persistSavedProjects(next);
       setSavedProjects(next);
-    }} supportedTools={TOOL_CATEGORIES.flatMap(c=>c.tools).filter(t=>!t.disabled&&!t.externalUrl&&t.view!=="design-review"&&t.view!=="lifting-beams").map(t=>t.view)} onDelete={deleteProject} onBack={() => setView("tools")}/>
+    }} supportedTools={TOOL_CATEGORIES.flatMap(c=>c.tools).filter(t=>!t.disabled&&!t.externalUrl&&t.view!=="design-review").map(t=>t.view)} onDelete={deleteProject} onBack={() => setView("tools")}/>
     : view === "design-review" ? <DesignReviewTool/>
     : view === "design-checklist" ? <>{toolHeader("Design Checklist", "design-checklist")}<DesignChecklistTool/></>
     : view === "templates" ? <CalculationTemplatesPanel onOpen={(v) => setView(v as ViewKey)} onBack={() => setView("tools")}/>
@@ -198,7 +204,7 @@ export default function Home() {
     : view === "pipe-sizing" ? <>{toolHeader("Pipe Sizing", "pipe-sizing")}<PipeSizingTool/></>
     : view === "pipeline-hgl" ? <>{toolHeader("Pipeline HGL", "pipeline-hgl")}<PipelineHglTool/></>
     : view === "rock-protection" ? <>{toolHeader("Rock Protection / Riprap", "rock-protection")}<RockProtectionTool/></>
-    : view === "lifting-beams" ? <><header className="hub-header"><span>Lifting Beams</span><a href="/lifting-beams" target="_blank" rel="noopener noreferrer">Open full page</a></header><LiftingBeamTool/></>
+    : view === "lifting-beams" ? <>{toolHeader("Lifting Beams","lifting-beams")}<LiftingBeamTool/></>
     : view === "lifting-lugs" ? <>{toolHeader("Lifting Lugs","lifting-lugs")}<LiftingLugTool/></>
     : view === "blinding-slab" ? <>{toolHeader("Blinding Slab", "blinding-slab")}<BlindingSlabTool /></>
     : view === "abutment-foundations" ? <>{toolHeader("Abutment and Foundations", "abutment-foundations")}<AbutmentStability /></>
