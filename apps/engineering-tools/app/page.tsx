@@ -104,7 +104,28 @@ export default function Home() {
   const toolRoot = useRef<HTMLDivElement>(null);
   const goHome = () => { setActiveProject(null); setView("tools"); setDashboardKey((k) => k + 1); };
 
-  useEffect(() => { setSavedProjects(loadSavedProjects()); }, []);
+  useEffect(() => {
+    const sync = () => {
+      const projects = loadSavedProjects();
+      try {
+        const local = JSON.parse(localStorage.getItem("lugtool.projects.v1") || "[]");
+        const seen = new Set(JSON.parse(localStorage.getItem("lugtool.dashboard.migrated.v1") || "[]"));
+        for (const p of local) {
+          if (!p.id || !p.data?.ld || !p.data?.beam || !p.data?.lugs || seen.has(p.id)) continue;
+          const id = "lug-" + p.id;
+          if (!projects.some(x => x.id === id)) projects.push({id, name:p.name, toolView:"lifting-lugs", toolLabel:"Lifting Lugs", savedAt:Date.parse(p.saved)||Date.now(), inputs:[{index:0,tag:"TEXTAREA",type:"textarea",key:"lug-state-v1",value:JSON.stringify(p.data)}]});
+          seen.add(p.id);
+        }
+        persistSavedProjects(projects);
+        localStorage.setItem("lugtool.dashboard.migrated.v1",JSON.stringify([...seen]));
+      } catch { /* retain original local snapshots if migration fails */ }
+      setSavedProjects(projects);
+    };
+    sync();
+    window.addEventListener("focus",sync);
+    window.addEventListener("storage",sync);
+    return () => {window.removeEventListener("focus",sync);window.removeEventListener("storage",sync);};
+  }, []);
   useEffect(() => {
     // Bridge tools ask to switch between Bank Seat and Abutment and Foundations without leaving the dashboard.
     const open = (event: Event) => {
@@ -119,7 +140,12 @@ export default function Home() {
   }, []);
 
   const saveProject = (project: SavedProject) => {
-    const inputs = toolRoot.current ? captureProjectInputs(toolRoot.current) : [];
+    let inputs = toolRoot.current ? captureProjectInputs(toolRoot.current) : [];
+    if(project.toolView==="lifting-lugs"){
+      const raw=localStorage.getItem("lugtool.v1");
+      if(!raw){window.alert("Calculator is not ready. Wait for it to load before saving.");return;}
+      inputs=[{index:0,tag:"TEXTAREA",type:"textarea",key:"lug-state-v1",value:raw}];
+    }
     project = {...project,inputs};
     setActiveProject(project);
     setSavedProjects((prev) => {
@@ -129,7 +155,7 @@ export default function Home() {
     });
   };
   useEffect(() => {
-    if(!activeProject?.inputs?.length || !toolRoot.current || view!==activeProject.toolView)return;
+    if(!activeProject?.inputs?.length || !toolRoot.current || view!==activeProject.toolView || view==="lifting-lugs")return;
     const restore=()=>{
       if (toolRoot.current) restoreProjectInputs(toolRoot.current, activeProject.inputs ?? []);
     };
@@ -155,11 +181,11 @@ export default function Home() {
     <header className="hub-header"><span>{label}</span><SaveProjectControl toolView={key} toolLabel={label} onSave={saveProject} existing={activeProject?.toolView===key?activeProject:undefined} /></header>
   );
 
-  const selectedTool = view === "saved-projects" ? <SavedProjectsPanel projects={savedProjects} onOpen={(project) => {setActiveProject(project);setProjectRevision(v=>v+1);setView(project.toolView as ViewKey);}} onImport={(project) => {
+  const selectedTool = view === "saved-projects" ? <SavedProjectsPanel projects={savedProjects} onOpen={(project) => {if(project.toolView==="lifting-lugs"){try{const raw=project.inputs?.find(x=>x.key==="lug-state-v1")?.value;const data=JSON.parse(raw||"null");if(!data?.ld||!data?.beam||!data?.lugs?.top||!data?.lugs?.bot||!data?.proj)throw Error();localStorage.setItem("lugtool.v1",raw!);}catch{window.alert("Invalid lifting lug project. Existing calculator inputs were not replaced.");return;}}setActiveProject(project);setProjectRevision(v=>v+1);setView(project.toolView as ViewKey);}} onImport={(project) => {
       const next = [...savedProjects, project];
       persistSavedProjects(next);
       setSavedProjects(next);
-    }} supportedTools={TOOL_CATEGORIES.flatMap(c=>c.tools).filter(t=>!t.disabled&&!t.externalUrl&&t.view!=="design-review"&&t.view!=="lifting-beams"&&t.view!=="lifting-lugs").map(t=>t.view)} onDelete={deleteProject} onBack={() => setView("tools")}/>
+    }} supportedTools={TOOL_CATEGORIES.flatMap(c=>c.tools).filter(t=>!t.disabled&&!t.externalUrl&&t.view!=="design-review"&&t.view!=="lifting-beams").map(t=>t.view)} onDelete={deleteProject} onBack={() => setView("tools")}/>
     : view === "design-review" ? <DesignReviewTool/>
     : view === "design-checklist" ? <>{toolHeader("Design Checklist", "design-checklist")}<DesignChecklistTool/></>
     : view === "templates" ? <CalculationTemplatesPanel onOpen={(v) => setView(v as ViewKey)} onBack={() => setView("tools")}/>
@@ -173,7 +199,7 @@ export default function Home() {
     : view === "pipeline-hgl" ? <>{toolHeader("Pipeline HGL", "pipeline-hgl")}<PipelineHglTool/></>
     : view === "rock-protection" ? <>{toolHeader("Rock Protection / Riprap", "rock-protection")}<RockProtectionTool/></>
     : view === "lifting-beams" ? <><header className="hub-header"><span>Lifting Beams</span><a href="/lifting-beams" target="_blank" rel="noopener noreferrer">Open full page</a></header><LiftingBeamTool/></>
-    : view === "lifting-lugs" ? <><header className="hub-header"><span>Lifting Lugs</span><a href="/lifting-lugs" target="_blank" rel="noopener noreferrer">Open full page</a></header><LiftingLugTool/></>
+    : view === "lifting-lugs" ? <>{toolHeader("Lifting Lugs","lifting-lugs")}<LiftingLugTool/></>
     : view === "blinding-slab" ? <>{toolHeader("Blinding Slab", "blinding-slab")}<BlindingSlabTool /></>
     : view === "abutment-foundations" ? <>{toolHeader("Abutment and Foundations", "abutment-foundations")}<AbutmentStability /></>
     : view === "bank-seat" ? <>{toolHeader("Bridge Bank Seat", "bank-seat")}<BankSeatTool/></>
