@@ -44,7 +44,20 @@ function boxedDemandScreen(){
  });
  panel.innerHTML='<h2>Boxed beam — local plate and load sensitivity</h2><p>Fixed illustrative case: 60 t payload, 60% on one beam, centred 7.5 m UDL, 30° sling angle from vertical, factor 1.5 on payload and beam steel mass. No separate dynamic allowance or attachment tare included. Not an adopted load combination.</p><div class="table-scroll"><table><thead><tr><th>Plate mm</th><th>Elastic plate buckling MPa (k=4)</th><th>Gross Z (10⁶ mm³)</th><th>0.9 fy Z (kNm), reference only</th><th>M* kNm</th><th>N* kN</th><th>Gross peak stress MPa</th></tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((v,i)=>'<td>'+fmt(v,i===2?3:1)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p>Uniform compression plate screening assumes simply supported edges, E=200 GPa, Poisson ratio 0.3. Actual bending stress gradient, shear, residual stress, effective widths and welded plate design must be assessed. Gross elastic stress and 0.9 fy Z are not member capacities. No pass/fail or WLL credit is assigned. Local lug load transfer, welds, fatigue, rollover and deck retention remain unverified.</p>';
 }
-function render(){read();syncLe();boxedScreen();boxedDemandScreen();
+function boxedWeldScreen(){
+ const p=B.sections.find(x=>x.id==='610UB125'),h=p.d-2*p.tf,H=p.d-p.tf;
+ let panel=$('boxedWeldScreen');if(!panel){panel=document.createElement('section');panel.id='boxedWeldScreen';panel.className='panel';$('analysis').prepend(panel);}
+ const rows=[10,12].flatMap(t=>[0,25,50,100].map(T=>{
+ const I=p.I+2*t*h**3/12, mass=(p.mass+2*t*h*.00785)*10.5;
+ const V=(60*.6*9.81*1.5+mass*9.81/1000*1.5)/2;
+ // Conservative flange force transfer screen: allocate all flange shear flow to two outer seams; ignore central web contribution.
+ const Q=p.bf*p.tf*(p.d-p.tf)/2, qV=V*1000*Q/I/2, qT=T*1e6/(2*(p.bf-t)*H);
+ const q=qV+qT, leg=q/(.8*.6*480*.707);
+ return [t,T,V,qV,qT,q,leg];
+ }));
+ panel.innerHTML='<h2>Boxing longitudinal weld — sensitivity only</h2><p>60 t payload, 60% beam share, 1.5 load factor, symmetric vertical reactions, beam steel tare only. Trial torsion values are factored sensitivity inputs, not established design actions. Conservative vertical flange shear flow allocated equally to outer seams, ignoring central web transfer; this is not a local load introduction model.</p><div class="table-scroll"><table><thead><tr><th>Plate mm</th><th>T* kNm</th><th>V* kN</th><th>qV N/mm</th><th>qT N/mm</th><th>Sum N/mm</th><th>Strength-only leg mm</th></tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+fmt(v,2)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p>Illustrative weld parameters: phi=0.8, fuw=480 MPa, nominal throat=0.707 leg. Required leg excludes minimum weld size, fatigue, effective length, local transverse stress, distortion and fabrication requirements. No adopted weld size or WLL is assigned. Actual torque, combined plate buckling, effective section properties, end diaphragms, rollover and deck retention require independent verification.</p>';
+}
+function render(){read();syncLe();boxedScreen();boxedDemandScreen();boxedWeldScreen();
 if(state.catalogueId!=='custom'&&B.sections.some(p=>p.id===state.catalogueId)&&state.effectiveLength>0){
  state=B.resolveState(state);
  ['section','mass','depth','I','As','Z','Mcap','Vcap'].forEach(k=>$(k).value=(k==='Mcap'||k==='Vcap')?Number(state[k].toFixed(1)):state[k]);
