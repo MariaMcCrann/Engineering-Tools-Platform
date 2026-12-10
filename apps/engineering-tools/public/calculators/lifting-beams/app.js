@@ -33,7 +33,18 @@ function boxedScreen(){
  let panel=$('boxedScreen');if(!panel){panel=document.createElement('section');panel.id='boxedScreen';panel.className='panel';$('analysis').prepend(panel);}
  panel.innerHTML='<h2>610UB125 factory boxing — preliminary section study</h2><p>10.5 m beam; 9.9 m lug centres; full-length flush side plates, continuous shear transfer assumed. Deck rests freely; no deck restraint credited. This study does not change the active member capacities or WLL.</p><div class="table-scroll"><table><thead><tr><th>Side plate mm</th><th>Added kg/m</th><th>Beam kg</th><th>Ix (10⁶ mm⁴)</th><th>Iy (10⁶ mm⁴)</th><th>J (10⁶ mm⁴)</th><th>Elastic Mo (kNm)</th></tr></thead><tbody>'+rows.map(r=>'<tr>'+[r.t,fmt(r.extra,1),fmt(r.mass,1),fmt(r.ix/1e6,1),fmt(r.iy/1e6,1),fmt(r.j/1e6,2),fmt(r.mo,1)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p>J = 4Am² / Σ(s/t), symmetric two-cell section under pure torsion; central web has zero net torsional shear flow in this idealisation. Elastic Mo sensitivity uses Le = 13.86 m, E = 200 GPa, G = 80 GPa; boxed warping term omitted. End twist restraint is NOT established. No design capacity is inferred from Mo. Plate local buckling, weld shear transfer, load introduction, fatigue, rollover and deck retention remain NOT ASSESSED. Mass excludes lugs, diaphragms and welds.</p><p>AS 4991:2004 general application screening: 20,000 cycles; minimum design load 1.5 × rated capacity; proof load for 10–160 t = 1.04 × WLL + 9.6 t. At an illustrative 60 t assembly rating: 72 t proof load. Rating and applicable factors remain unverified.</p>';
 }
-function render(){read();syncLe();boxedScreen();
+function boxedDemandScreen(){
+ const p=B.sections.find(x=>x.id==='610UB125'),h=p.d-2*p.tf,L=9.9,o=.3,E=200000,nu=.3;
+ let panel=$('boxedDemandScreen');if(!panel){panel=document.createElement('section');panel.id='boxedDemandScreen';panel.className='panel';$('analysis').prepend(panel);}
+ const rows=[6,8,10,12].map(t=>{
+ const mass=p.mass+2*t*h*.00785,I=p.I+2*t*h**3/12,Z=I/(p.d/2),cr=4*Math.PI**2*E/(12*(1-nu**2))*(t/h)**2;
+ const q=mass*9.81/1000*1.5,W=60*.6*9.81*1.5,a=7.5,R=(W+q*(L+2*o))/2,H=R*Math.tan(Math.PI/6),M=W*(2*L-a)/8+q*(L*L/8-o*o/2)+H*(p.d/2000+.09);
+ const A=p.mass/.00785+2*t*h,stress=M*1e6/Z+H*1000/A;
+ return [t,cr,Z/1e6,.9*p.fy*Z/1e6,M,H,stress];
+ });
+ panel.innerHTML='<h2>Boxed beam — local plate and load sensitivity</h2><p>Fixed illustrative case: 60 t payload, 60% on one beam, centred 7.5 m UDL, 30° sling angle from vertical, factor 1.5 on payload and beam steel mass. No separate dynamic allowance or attachment tare included. Not an adopted load combination.</p><div class="table-scroll"><table><thead><tr><th>Plate mm</th><th>Elastic plate buckling MPa (k=4)</th><th>Gross Z (10⁶ mm³)</th><th>0.9 fy Z (kNm), reference only</th><th>M* kNm</th><th>N* kN</th><th>Gross peak stress MPa</th></tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((v,i)=>'<td>'+fmt(v,i===2?3:1)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><p>Uniform compression plate screening assumes simply supported edges, E=200 GPa, Poisson ratio 0.3. Actual bending stress gradient, shear, residual stress, effective widths and welded plate design must be assessed. Gross elastic stress and 0.9 fy Z are not member capacities. No pass/fail or WLL credit is assigned. Local lug load transfer, welds, fatigue, rollover and deck retention remain unverified.</p>';
+}
+function render(){read();syncLe();boxedScreen();boxedDemandScreen();
 if(state.catalogueId!=='custom'&&B.sections.some(p=>p.id===state.catalogueId)&&state.effectiveLength>0){
  state=B.resolveState(state);
  ['section','mass','depth','I','As','Z','Mcap','Vcap'].forEach(k=>$(k).value=(k==='Mcap'||k==='Vcap')?Number(state[k].toFixed(1)):state[k]);
