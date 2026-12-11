@@ -309,6 +309,14 @@ function calc(w,psiO){
   add(g4,"Flange local bending","AISC 360 J10.1",V,0.9*6.25*fyf*tf*tf/1000,"kN",`0.9 × 6.25 × fy × tf² (no AS 4100 equivalent)`,0.9);
   add(g4,"Web yielding under lug","AS 4100 5.13.3 dispersion",V,0.9*1.25*(t+5*tf)*tw*fyf/1000,"kN",`b = t + 5tf = ${f(t+5*tf,0)} mm. If this fails, add a stiffener under the lug.`,0.9);
  }
+ if(clamped(L)&&w==="top"&&G.att==="weld"&&G.ori==="long"){
+ const gap=(B.bf-B.tw)/2-12, hd=B.d-2*B.tf, spacing=200, td=16, fyD=350, legD=8;
+ // Two transverse diaphragm stations, two half plates per station. Idealized rigid load distribution only.
+ const station=V/2+Math.abs(H*h/spacing), half=station/2+Math.abs(Fz*h/(2*(B.bf-24)));
+ const q=half/Math.max(gap,1), cap=.8*.6*480*.707*legD/1000;
+ wn.push(["warn", "DIAPHRAGM TRIAL (12 mm boxing assumed): two transverse stations at 200 mm centres, paired 16 mm Grade 350 half plates, nominal clear width "+f(gap,1)+" mm, depth "+f(hd,1)+" mm. Idealized maximum station tension "+f(station,1)+" kN; half plate tension "+f(half,1)+" kN; gross direct tension stress "+f(half*1000/(gap*td),1)+" MPa. Single seam average vertical transfer "+f(q,3)+" kN/mm versus trial 8 mm fillet strength "+f(cap,3)+" kN/mm. These are sensitivity calculations, not verified capacities."]);
+ wn.push(["warn","Diaphragm model assumes rigid flange distribution and does not resolve longitudinal horizontal force transfer, transverse shear, local flange bending, diaphragm bending/buckling, root copes, effective weld lengths, fatigue or combined stresses. Do not fabricate from this trial. Verify actual boxing thickness and geometry independently."]);
+ }
  if(weldSizing){wn.push(["warn",`Calculated strength-only fillet leg ${f(weldSizing.leg,2)} mm; throat ${f(weldSizing.throat,2)} mm; adopted ${f(weldSizing.adopted,1)} mm. Effective length, fabrication and fatigue require verification.`]);}
  if(G.att==="weld"&&G.ori==="long"&&G.wt==="fillet"&&Lb>0&&tf>0&&tw>0&&fyf>0){const arm=Math.max(0,(t+0.707*G.leg-tw)/2),row=V/2+Math.abs(Fz*h/(t+0.707*G.leg));const md=row*arm/1000,mc=0.9*fyf*Lb*tf*tf/4/1e6;wn.push(["warn",`Indicative transverse flange strip screen: moment ${f(md,2)} kNm / plastic strip resistance ${f(mc,2)} kNm (ratio ${f(md/mc,2)}). Assumes uniform longitudinal transfer, ignores root radius and longitudinal stress variation; not a validated connection check.`]);}
  if(clamped(L))wn.push(["warn","Supported deck: no clamp restraint credited. Proof multiplier is a simplified proportional force screen only; actual assembly proof payload and fixed tare must be modelled separately. Confirm pin tolerances, shackle angular rating and spacer detail."]);
