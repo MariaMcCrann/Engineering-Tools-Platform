@@ -164,3 +164,32 @@ console.log('Lug eccentricity moment, deflection, depth and validation checks pa
  near(B.leFactors({...d,kr:0.5}).kr,1,1e-12);
  assert.ok(!B.calculate({...d,klPos:'below',kr:0.85,effectiveLength:B.leFactors({...d,klPos:'below',kr:0.85}).le}).warnings.some(w=>w.startsWith('Effective length')));
  console.log('Effective length factors kt, kl, kr passed.');}
+
+{
+ // Boxed UB and cross-frame capacity bases (610UB125, 10.5 m beam, 9.9 m lugs).
+ const base={...B.defaults(),L:9.9,o:0.3,loads:[{type:'udl',mass:29,width:7.5,center:4.95}],effectiveLength:13.86};
+ const open=B.sectionState({...base,capBasis:'ltb'},'610UB125');
+ const box=B.sectionState({...base,capBasis:'boxed',boxT:10,boxGrade:'350'},'610UB125');
+ const p=B.sections.find(x=>x.id==='610UB125'),h=p.d-2*p.tf;
+ near(box.sectionData.J,4*((p.bf-10)*(p.d-p.tf))**2/(2*(p.bf-10)/p.tf+2*(p.d-p.tf)/10),1e-3);
+ near(box.mass,p.mass+2*10*h*0.00785,1e-9);
+ assert.equal(box.sectionData.Iw,0);
+ assert.equal(box.sectionData.fy,280); // lower of UB flange (280) and 10 mm Grade 350 plate (360)
+ assert.ok(box.sectionData.J>200*p.J,'boxing raises J by orders of magnitude');
+ assert.ok(box.Mcap>4*open.Mcap&&box.Mcap<=box.sectionM);
+ assert.ok(B.ceiling(box).mass>B.ceiling(open).mass);
+ assert.ok(B.validate({...base,capBasis:'boxed',boxT:0}).length);
+ assert.ok(B.validate({...base,capBasis:'boxed',catalogueId:'custom'}).length);
+ const fr=B.sectionState({...base,capBasis:'frames',frameSpacing:2.5,beamSep:4},'610UB125');
+ assert.equal(fr.frames.n,4);near(fr.frames.seg,2.475);near(fr.frames.le,1.4*2.475,1e-9);
+ near(fr.frames.Mgs,Math.PI**2*4000*2e5*Math.sqrt(p.I*p.Iy)/(1.4*9900)**2/2/1e6,1e-6);
+ const wide=B.sectionState({...base,capBasis:'frames',frameSpacing:2.5,beamSep:6},'610UB125');
+ near(wide.frames.Mgs/fr.frames.Mgs,1.5,1e-9);
+ assert.ok(fr.Mcap>open.Mcap&&fr.Mcap<=fr.sectionM);
+ const sparse=B.sectionState({...base,capBasis:'frames',frameSpacing:2.5,beamSep:0.2},'610UB125');
+ assert.equal(sparse.frames.governs,'system');
+ assert.ok(B.validate({...base,capBasis:'frames',n:1}).length);
+ assert.ok(B.calculate(box).warnings.some(w=>w.startsWith('Twist restraint at the lugs')));
+ assert.equal(B.defaults().beamSep,4);
+ console.log('Boxed UB (Bredt J, mass, fy, capacity) and cross-frame (bay length, twin-beam system buckling, beam separation) checks passed.');
+}

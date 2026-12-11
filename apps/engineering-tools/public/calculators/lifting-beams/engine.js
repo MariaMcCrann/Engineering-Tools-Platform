@@ -29,27 +29,50 @@ function columnFactor(leMm,r,kf,fy){
  const eta=Math.max(0,0.00326*(lam-13.5)),k=(lam/90)**2,xi=(k+1+eta)/(2*k);
  return Math.min(1,xi*(1-Math.sqrt(Math.max(0,1-(90/(xi*lam))**2))));
 }
+// Boxed UB: side plates fitted between the flanges at the flange tips, welded on all four seams.
+// Closed-section torsion constant J = 4Am^2 / sum(s/t) (Bredt), warping constant taken as zero
+// (conservative). Plate fy from AS/NZS 3678 by thickness; the lower of UB and plate fy is used.
+function plateFy(grade,t){return grade==='250'?(t<=8?280:t<=12?260:t<=50?250:240):(t<=12?360:t<=20?350:340);}
+function boxedSection(p,s){
+ const t=Number(s.boxT),h=p.d-2*p.tf,b=p.bf-t,H=p.d-p.tf,fyp=plateFy(s.boxGrade,t);
+ const I=p.I+2*t*h**3/12,Iy=p.Iy+2*(h*t**3/12+h*t*(p.bf/2-t/2)**2),J=4*(b*H)**2/(2*b/p.tf+2*H/t),Z=I/(p.d/2);
+ const fy=Math.min(p.fy,fyp),rt=Math.sqrt(fy/250);
+ // AS 4100 Table 5.2: side plates and web as webs (82/115), flange between plates both edges supported (30/45).
+ const els=[[h/t*rt,82,115],[(p.bf-2*t)/p.tf*rt,30,45],[h/p.tw*Math.sqrt(p.fyw/250),82,115]];
+ const [ls,lp,ly]=els.reduce((a,e)=>e[0]/e[2]>a[0]/a[2]?e:a),Zc=Math.min(p.Ze+2*t*h*h/4,1.5*Z);
+ const Ze=ls<=lp?Zc:ls<=ly?Z+(ly-ls)/(ly-lp)*(Zc-Z):Z*ly/ls;
+ return {...p,mass:p.mass+2*t*h*0.00785,I,Iy,J,Iw:0,Z,Ze,fy,fyp,plateA:2*t*h,boxT:t,slender:ls>ly};
+}
 function sectionState(s,id){
- const p=sections.find(p=>p.id===id);if(!p)throw new Error('Unknown UB section.');
+ const p0=sections.find(p=>p.id===id);if(!p0)throw new Error('Unknown UB section.');
+ const boxed=s.capBasis==='boxed'&&Number(s.boxT)>0,p=boxed?boxedSection(p0,s):p0;
  const sectionM=0.9*p.fy*p.Ze/1e6;
- const Vcap=0.9*0.6*p.fyw*(p.d-2*p.tf)*p.tw/1000;
- let Mcap=sectionM,Mo=null,reduction=1;
- if(s.capBasis==='ltb'){
-  const le=s.effectiveLength*1000;
-  Mo=Math.sqrt((Math.PI**2*s.E*p.Iy/le**2)*(s.G*p.J+Math.PI**2*s.E*p.Iw/le**2))/1e6;
-  const ratio=(sectionM/0.9)/Mo;
-  // Stable equivalent of 0.6 * (sqrt(ratio^2 + 3) - ratio); alpha_m = 1.
-  reduction=Math.min(1,1.8/(Math.sqrt(ratio*ratio+3)+ratio));
-  Mcap=sectionM*reduction;
+ const Vcap=0.9*0.6*p.fyw*(p.d-2*p.tf)*p.tw/1000+(boxed?0.9*0.6*p.fyp*p.plateA/1000:0);
+ const Mof=le=>Math.sqrt((Math.PI**2*s.E*p.Iy/le**2)*(s.G*p.J+Math.PI**2*s.E*p.Iw/le**2))/1e6;
+ // Stable equivalent of 0.6 * (sqrt(ratio^2 + 3) - ratio); alpha_m = 1.
+ const red=M0=>{const ratio=(sectionM/0.9)/M0;return Math.min(1,1.8/(Math.sqrt(ratio*ratio+3)+ratio));};
+ let Mcap=sectionM,Mo=null,reduction=1,frames=null,leMinor=null;
+ if(s.capBasis==='ltb'||boxed){
+  const le=s.effectiveLength*1000;Mo=Mof(le);reduction=red(Mo);Mcap=sectionM*reduction;leMinor=le;
+ }else if(s.capBasis==='frames'){
+  // Cross-frames between the two beams: each bay between frames is a segment with twist prevented at
+  // both ends (kt = 1), load height kl and kr as selected. Global buckling of the twin-beam system:
+  // Yura, Helwig, Herman & Zhou (2008), Mgs = pi^2 s E sqrt(Ix Iy) / L^2 for the pair, with L taken
+  // as kl x lug spacing to allow for load height (engineering judgement, not a code clause).
+  const f=leFactors(s),n=Math.max(1,Math.ceil(s.L/s.frameSpacing-1e-9)),seg=s.L/n,le=f.kl*f.kr*seg*1000;
+  const MoSeg=Mof(le),Mgs=Math.PI**2*s.beamSep*1000*s.E*Math.sqrt(p.I*p.Iy)/(f.kl*s.L*1000)**2/2/1e6;
+  const rs=red(MoSeg),rg=red(Mgs);reduction=Math.min(rs,rg);Mo=rs<=rg?MoSeg:Mgs;Mcap=sectionM*reduction;leMinor=seg*1000;
+  frames={n,seg,le:le/1000,MoSeg,Mgs,governs:rs<=rg?'bay':'system'};
  }
- const c=compressionSection(p),fyc=Math.max(p.fy,p.fyw);
- const ax=columnFactor(s.L*1000,Math.sqrt(p.I/c.Ag),c.kf,fyc);
- // Minor axis: the clamped deck restrains the top flange in the 'section' basis; otherwise use Le.
- const ay=s.capBasis==='ltb'?columnFactor(s.effectiveLength*1000,Math.sqrt(p.Iy/c.Ag),c.kf,fyc):null;
- const compression={...c,phiNcx:ax*c.phiNs,phiNcy:ay===null?null:ay*c.phiNs};
- return {...s,catalogueId:id,section:p.name,mass:p.mass,depth:p.d,I:p.I,Z:p.Z,As:p.d*p.tw,compression,
+ const c=compressionSection(p0);let comp=c,fyc=Math.max(p0.fy,p0.fyw);
+ if(boxed){const h=p.d-2*p.tf,lam=h/p.boxT*Math.sqrt(p.fyp/250),be=Math.min(h,h*35/lam),Ag=c.Ag+p.plateA,Ae=c.Ae+2*be*p.boxT,Ns=Ae*Math.min(p.fy,p.fyw)/1000;comp={Ag,Ae,kf:Ae/Ag,Ns,phiNs:0.9*Ns};fyc=Math.max(p.fy,p.fyw);}
+ const ax=columnFactor(s.L*1000,Math.sqrt(p.I/comp.Ag),comp.kf,fyc);
+ // Minor axis: the clamped deck restrains the top flange in the 'section' basis; otherwise Le, or the frame bay.
+ const ay=leMinor===null?null:columnFactor(leMinor,Math.sqrt(p.Iy/comp.Ag),comp.kf,fyc);
+ const compression={...comp,phiNcx:ax*comp.phiNs,phiNcy:ay===null?null:ay*comp.phiNs};
+ return {...s,catalogueId:id,section:boxed?p0.name+' boxed, '+p.boxT+' mm plates':p0.name,mass:p.mass,depth:p.d,I:p.I,Z:p.Z,As:p.d*p.tw+(boxed?p.plateA:0),compression,
   Mcap:s.capBasis==='verified'?s.Mcap:Mcap,Vcap:s.capBasis==='verified'?s.Vcap:Vcap,
-  sectionM,Mo,reduction,sectionData:p};
+  sectionM,Mo,reduction,frames,sectionData:p};
 }
 function resolveState(s){return s.catalogueId&&s.catalogueId!=='custom'?sectionState(s,s.catalogueId):s;}
 function comparison(s){
@@ -58,7 +81,7 @@ function comparison(s){
  return {errors:[],wllFactor,wll,wllRemaining:wll===null?null:wll-r.payload,wllUtilisation:wll===null?null:wll>0?r.payload/wll:r.payload>0?Infinity:0,wllStatus:wll===null?'unavailable':r.payload>wll+1e-9?'exceeded':'within',payload:r.payload,ceiling:c?.mass??null,remaining:c?c.mass-r.payload:null,
   governing:c?.governing??r.governing,ratio:r.ratio,
   status:r.ratio>1?'exceeded':'within',
-  scope:s.capBasis==='verified'?'Entered member capacities':s.capBasis==='section'?'Top flange continuously restrained (user confirmed)':'Preliminary member screening'};
+  scope:s.capBasis==='verified'?'Entered member capacities':s.capBasis==='section'?'Top flange continuously restrained (user confirmed)':s.capBasis==='boxed'?'Boxed UB, buckling screening':s.capBasis==='frames'?'Cross-frames between beams, buckling screening':'Preliminary member screening'};
 }
 
 function suggestSection(s){
@@ -74,11 +97,17 @@ function suggestSection(s){
  }
  return {reason:'No larger UB in this catalogue meets the calculated WLL screening for these inputs. Review the lifting arrangement or obtain a separately designed lifting system.'};
 }
-const defaults=()=>({catalogueId:'460UB67.1',effectiveLength:11.06,effectiveLengthManual:false,leEnds:'FF',klPos:'top',kr:1,Ncap:0,depth:453.8,lugHeight:90,wllFactor:1.5,restraintConfirmed:false,restraintDetail:'',project:'Bridge deck lift',number:'',designer:'Maria',section:'460 UB 67.1',L:7.9,o:0.3,mass:67.1,E:200000,G:80000,I:295800000,As:3859,Z:1303000,Mcap:399.33,Vcap:625.16,capBasis:'ltb',share:50,n:2,dynamic:1,gG:1.2,gQ:1.5,defRatio:250,stiffness:1,angle:0,loads:[{type:'udl',mass:27.3,width:7.5,center:3.95}]});
+const defaults=()=>({catalogueId:'460UB67.1',effectiveLength:11.06,effectiveLengthManual:false,leEnds:'FF',klPos:'top',kr:1,Ncap:0,depth:453.8,lugHeight:90,wllFactor:1.5,restraintConfirmed:false,restraintDetail:'',boxT:10,boxGrade:'350',frameSpacing:2.5,beamSep:4,project:'Bridge deck lift',number:'',designer:'Maria',section:'460 UB 67.1',L:7.9,o:0.3,mass:67.1,E:200000,G:80000,I:295800000,As:3859,Z:1303000,Mcap:399.33,Vcap:625.16,capBasis:'ltb',share:50,n:2,dynamic:1,gG:1.2,gQ:1.5,defRatio:250,stiffness:1,angle:0,loads:[{type:'udl',mass:27.3,width:7.5,center:3.95}]});
 function validate(s){
  let e=[];
  if(!Number.isFinite(s.wllFactor??1.5)||(s.wllFactor??1.5)<1)e.push('WLL calculation factor must be at least 1.0.');
- if(!['section','ltb','verified'].includes(s.capBasis))e.push('Select a valid capacity basis.');
+ if(!['section','ltb','verified','boxed','frames'].includes(s.capBasis))e.push('Select a valid capacity basis.');
+ if(['boxed','frames'].includes(s.capBasis)&&(!s.catalogueId||s.catalogueId==='custom'))e.push('Boxed and cross-frame bases need a catalogue UB.');
+ if(s.capBasis==='boxed'&&(!Number.isFinite(s.effectiveLength)||s.effectiveLength<=0))e.push('Effective buckling length must be greater than zero.');
+ if(s.capBasis==='boxed'&&!(Number(s.boxT)>0&&Number(s.boxT)<=40))e.push('Box side plate thickness must be between 0 and 40 mm.');
+ if(s.capBasis==='frames'&&s.n!==2)e.push('Cross-frames need two beams.');
+ if(s.capBasis==='frames'&&!(s.frameSpacing>0))e.push('Cross-frame spacing must be greater than zero.');
+ if(!(Number(s.beamSep??4)>0))e.push('Beam separation must be greater than zero.');
  if(s.catalogueId&&s.catalogueId!=='custom'&&!sections.some(p=>p.id===s.catalogueId))e.push('Unknown UB section.');
  if(s.capBasis==='ltb'&&(!Number.isFinite(s.effectiveLength)||s.effectiveLength<=0))e.push('Effective buckling length must be greater than zero.');
  if(s.capBasis==='ltb'&&(!s.catalogueId||s.catalogueId==='custom'))e.push('Automatic buckling screening requires a catalogue UB.');
@@ -161,6 +190,7 @@ function warnings(s){
   if(f.kr<1)w.push('kr = '+f.kr+' assumes the lug detail stops the flanges rotating in plan. Ordinary lugs do not; confirm the detail or use kr = 1.0.');
   if(s.klPos!=='top')w.push('Load height factor kl = 1.0 assumes the deck load is applied at or below the shear centre (hung from or bearing on the bottom flange). If the deck rests on the top flange, kl = 1.4.');
  }
+ if(['boxed','frames'].includes(s.capBasis)&&s.leEnds==='FF')w.push('Twist restraint at the lugs: a beam hung from top flange lugs alone is free to twist there. kt = 1.0 needs end struts or frames tying the two beams together at the lugs.');
  if(s.dynamic<1.05&&s.gQ>1)w.push('Dynamic factor is 1.0: no allowance for hoisting dynamics. Use a value for the crane and hoisting class (AS 1418.1), or justify 1.0.');
  if(s.angle>0)w.push('Inclined slings: lug eccentricity is included with the lug pin '+s.lugHeight+' mm above the top flange ('+(s.depth/2+s.lugHeight).toFixed(0)+' mm above the beam centroid). Check this matches the lugs and that the slings run in the plane of the beam.');
  return w;
@@ -174,5 +204,5 @@ function ceiling(s){
  const r=calculate(s,low);return {mass:base*low,governing:r.governing};
 }
 function envelope(s,widths){return widths.map(width=>{let state={...s,loads:[{type:'udl',mass:1,width,center:s.L/2}]};let c=ceiling(state);return {width,...c};});}
-const api={leFactors,compressionSection,columnFactor,warnings,sections,sectionSource,sectionState,resolveState,comparison,suggestSection,g,defaults,validate,response,calculate,ceiling,envelope};if(typeof module!=='undefined')module.exports=api;else root.BeamEngine=api;
+const api={plateFy,boxedSection,leFactors,compressionSection,columnFactor,warnings,sections,sectionSource,sectionState,resolveState,comparison,suggestSection,g,defaults,validate,response,calculate,ceiling,envelope};if(typeof module!=='undefined')module.exports=api;else root.BeamEngine=api;
 })(typeof window!=='undefined'?window:globalThis);
