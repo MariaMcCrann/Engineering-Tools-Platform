@@ -22,6 +22,56 @@ out+=`<path d="M52,${zero} H752" stroke="#c0ceca"/><path d="${line} L${x(samples
 for(let i=0;i<=4;i++){let xx=state.L*i/4;out+=`<text x="${x(xx)}" y="205" text-anchor="middle" class="chart-axis">${fmt(xx,2)} m</text>`;}out+=`<text x="52" y="18" class="chart-axis">${chosen.name} · ${type==='M'?'kNm':type==='V'?'kN':'mm, positive down'}</text></svg>`;$('responsechart').innerHTML=out;}
 function renderEnvelope(){if(!last||last.errors.length)return;let widths=[1,2,3,4,4.5,5,5.5,6,6.5,7,7.5,state.L].filter(v=>v<=state.L+1e-8).sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>1e-6);envelopeData=B.envelope(state,widths);$('enveloperows').innerHTML=envelopeData.map(r=>`<tr><td>${fmt(r.width,2)}</td><td><b>${fmt(r.mass,2)}</b></td><td>${fmt(r.mass/state.wllFactor,2)}</td><td>${fmt(r.mass*(state.n===1?1:state.share/100),2)}</td><td>${state.n===2?fmt(r.mass*(1-state.share/100),2):'—'}</td><td>${r.governing||'—'}</td></tr>`).join('');
 let max=Math.max(...envelopeData.map(r=>r.mass),1)*1.15;let x=v=>60+(v/state.L)*680,y=v=>180-v/max*145;let path=envelopeData.map((r,i)=>`${i?'L':'M'}${x(r.width)},${y(r.mass)}`).join(' ');let out='<svg viewBox="0 0 800 225" role="img" aria-label="Directly calculated member load ceiling against loaded width">';for(let i=0;i<=3;i++){let v=max*i/3;out+=`<path d="M60,${y(v)}H740" stroke="#e4ebe7"/><text x="48" y="${y(v)+4}" text-anchor="end" class="chart-axis">${fmt(v,1)} t</text>`;}out+=`<path d="${path}" fill="none" stroke="#197969" stroke-width="2"/>`;for(let r of envelopeData)out+=`<circle cx="${x(r.width)}" cy="${y(r.mass)}" r="3" fill="#197969"/>`;for(let i=1;i<=Math.floor(state.L);i++)out+=`<text x="${x(i)}" y="205" text-anchor="middle" class="chart-axis">${i} m</text>`;out+='<text x="60" y="17" class="chart-axis">Complete system payload · member checks only</text></svg>';$('envelopechart').innerHTML=out;}
+function restraintSketch(){
+ const cb=state.capBasis,panel=$('restraintSketch');panel.hidden=!(cb==='boxed'||cb==='frames');if(panel.hidden)return;
+ const p=B.sections.find(x=>x.id===state.catalogueId);if(!p){panel.hidden=true;return;}
+ const ink='#284751',pl='#c7714c',tl='#197969',gr='#a6b8bb',con='#e6e9e4';
+ const dim=(x1,y1,x2,y2,t,o={})=>{const v=x1===x2;let s=`<path d="M${x1},${y1} L${x2},${y2}" stroke="${gr}"/>`+(v?`<path d="M${x1-4},${y1}h8M${x2-4},${y2}h8" stroke="${gr}"/>`:`<path d="M${x1},${y1-4}v8M${x2},${y2-4}v8" stroke="${gr}"/>`);
+  return s+(v?`<text x="${x1+(o.left?-6:6)}" y="${(y1+y2)/2+4}" text-anchor="${o.left?'end':'start'}" class="chart-label">${t}</text>`:`<text x="${(x1+x2)/2}" y="${y1+(o.below?15:-6)}" text-anchor="middle" class="chart-label">${t}</text>`);};
+ const I=(cx,top,sc,box,tp)=>{const bf=p.bf*sc,d=p.d*sc,tf=Math.max(3,p.tf*sc),tw=Math.max(2.5,p.tw*sc);let s=`<rect x="${cx-bf/2}" y="${top}" width="${bf}" height="${tf}" fill="${ink}"/><rect x="${cx-bf/2}" y="${top+d-tf}" width="${bf}" height="${tf}" fill="${ink}"/><rect x="${cx-tw/2}" y="${top+tf}" width="${tw}" height="${d-2*tf}" fill="${ink}"/>`;
+  if(box){const t=Math.max(3,tp*sc);s+=`<rect x="${cx-bf/2}" y="${top+tf}" width="${t}" height="${d-2*tf}" fill="${pl}"/><rect x="${cx+bf/2-t}" y="${top+tf}" width="${t}" height="${d-2*tf}" fill="${pl}"/>`;
+   for(const [x,y,sx,sy] of [[cx-bf/2,top+tf,-1,1],[cx+bf/2,top+tf,1,1],[cx-bf/2,top+d-tf,-1,-1],[cx+bf/2,top+d-tf,1,-1]])s+=`<path d="M${x},${y} l${7*sx},0 L${x},${y+7*sy}Z" fill="${tl}"/>`;}
+  return s;};
+ let svg='',title='',note='';
+ if(cb==='boxed'){
+  const t=state.boxT,sc=210/p.d,cx=150,top=50,bf=p.bf*sc,d=p.d*sc,fyp=B.plateFy(state.boxGrade,t);
+  title='Boxed '+p.name+' with '+t+' mm side plates';
+  svg+=`<rect x="${cx-bf/2-40}" y="${top-26}" width="${bf+80}" height="26" fill="${con}" stroke="${gr}"/><text x="${cx}" y="${top-9}" text-anchor="middle" class="chart-axis">Deck rests on top flange</text>`+I(cx,top,sc,true,t);
+  svg+=dim(cx-bf/2,top+d+18,cx+bf/2,top+d+18,'bf '+p.bf,{below:true})+dim(cx-bf/2-22,top,cx-bf/2-22,top+d,'d '+p.d,{left:true});
+  svg+=`<path d="M${cx+bf/2},${top+d/2} L${cx+bf/2+48},${top+d/2-30}" stroke="${pl}"/><text x="${cx+bf/2+52}" y="${top+d/2-34}" class="chart-label">${t} mm plate, AS/NZS 3678-${state.boxGrade} (fy ${fyp})</text><text x="${cx+bf/2+52}" y="${top+d/2-20}" class="chart-axis">fitted between flanges, flush with flange tips</text>`;
+  svg+=`<path d="M${cx+bf/2+4},${top+(p.tf*sc)+4} L${cx+bf/2+48},${top+22}" stroke="${tl}"/><text x="${cx+bf/2+52}" y="${top+26}" class="chart-label">Continuous fillet weld, 4 seams</text><text x="${cx+bf/2+52}" y="${top+40}" class="chart-axis">size by design (shear flow + torsion)</text>`;
+  svg+=`<text x="${cx}" y="${top+d+50}" text-anchor="middle" class="chart-label">SECTION</text>`;
+  // elevation
+  const L=state.L,o=state.o,x0=440,x1=790,ey=110,eh=60,X=v=>x0+(v+o)/(L+2*o)*(x1-x0);
+  svg+=`<rect x="${x0}" y="${ey}" width="${x1-x0}" height="${eh}" fill="#f6ede7" stroke="${ink}" stroke-width="1.5"/><path d="M${x0},${ey+5}H${x1}M${x0},${ey+eh-5}H${x1}" stroke="${ink}"/>`;
+  for(const x of [x0+3,x1-3])svg+=`<rect x="${x-3}" y="${ey}" width="6" height="${eh}" fill="${pl}"/>`;
+  for(const v of [0,L]){const xx=X(v);svg+=`<rect x="${xx-2}" y="${ey}" width="4" height="${eh}" fill="${tl}"/><path d="M${xx-8},${ey} l2,-14 a6,6 0 0 1 12,0 l2,14Z" fill="#fff" stroke="${ink}"/>`;}
+  svg+=`<text x="${x0}" y="${ey-28}" class="chart-label">End plate seals box</text><text x="${(x0+x1)/2}" y="${ey+eh+18}" text-anchor="middle" class="chart-label">Full-depth diaphragm under each lug (green)</text>`;
+  svg+=dim(X(0),ey+eh+36,X(L),ey+eh+36,fmt(L,2)+' m lugs',{below:true})+`<text x="${(x0+x1)/2}" y="${ey+eh+80}" text-anchor="middle" class="chart-label">ELEVATION</text>`;
+  const pr=state.sectionData;note=`Adds ${fmt(2*t*(p.d-2*p.tf)*0.00785,1)} kg/m (${fmt(2*t*(p.d-2*p.tf)*0.00785*(L+2*o),0)} kg per beam). J ${fmt(p.J/1e6,2)} → ${pr?.J?fmt(pr.J/1e6,0):'—'} ×10⁶ mm⁴. Seal-weld all seams and end plates, or provide vent and drain holes if galvanised. Lugs sit over the diaphragms. Not to scale.`;
+ }else{
+  const sep=state.beamSep,L=state.L,o=state.o,f=state.frames,n=f?.n||Math.max(1,Math.ceil(L/state.frameSpacing)),seg=L/n;
+  title='Cross-frames between the beams, '+n+' bays of '+fmt(seg,2)+' m';
+  // end view, separation drawn schematically
+  const sc=120/p.d,top=70,xa=70,xb=330,d=p.d*sc,tf=Math.max(3,p.tf*sc),tw=Math.max(2.5,p.tw*sc);
+  svg+=`<rect x="${xa-40}" y="${top-24}" width="${xb-xa+80}" height="24" fill="${con}" stroke="${gr}"/><text x="${(xa+xb)/2}" y="${top-8}" text-anchor="middle" class="chart-axis">Deck</text>`+I(xa,top,sc,false)+I(xb,top,sc,false);
+  const yt=top+tf+6,yb=top+d-tf-6,xl=xa+tw/2+8,xr=xb-tw/2-8;
+  svg+=`<rect x="${xa+tw/2}" y="${top+tf}" width="6" height="${d-2*tf}" fill="${tl}"/><rect x="${xb-tw/2-6}" y="${top+tf}" width="6" height="${d-2*tf}" fill="${tl}"/>`;
+  svg+=`<path d="M${xl},${yt} L${xr},${yb} M${xl},${yb} L${xr},${yt} M${xl},${yb} H${xr}" stroke="${pl}" stroke-width="3" fill="none"/>`;
+  for(const [x,y] of [[xl,yt],[xl,yb],[xr,yt],[xr,yb]])svg+=`<circle cx="${x}" cy="${y}" r="3" fill="#fff" stroke="${ink}"/>`;
+  svg+=dim(xa,top+d+22,xb,top+d+22,fmt(sep,2)+' m beam separation',{below:true})+`<text x="${(xa+xb)/2}" y="${top-34}" text-anchor="middle" class="chart-label">X-frame, angles or SHS, bolted to full-depth web plates</text><text x="${(xa+xb)/2}" y="${top+d+60}" text-anchor="middle" class="chart-label">SECTION AT A FRAME (spacing not to scale)</text>`;
+  // plan
+  const x0=440,x1=790,ya=70,yb2=190,X=v=>x0+(v+o)/(L+2*o)*(x1-x0),ld=state.loads.find(l=>l.type==='udl');
+  if(ld)svg+=`<rect x="${X(ld.center-ld.width/2)}" y="${ya-18}" width="${X(ld.center+ld.width/2)-X(ld.center-ld.width/2)}" height="${yb2-ya+36}" fill="${con}" stroke="${gr}" stroke-dasharray="4 3"/>`;
+  for(const y of [ya,yb2])svg+=`<rect x="${x0}" y="${y-4}" width="${x1-x0}" height="8" fill="${ink}"/>`;
+  for(let i=0;i<=n;i++){const xx=X(i*seg),end=i===0||i===n;svg+=end?`<path d="M${xx},${ya+4} V${yb2-4}" stroke="${ink}" stroke-width="4" stroke-dasharray="8 4"/>`:`<path d="M${xx},${ya+4} V${yb2-4}" stroke="${pl}" stroke-width="3"/>`;}
+  for(const v of [0,L])for(const y of [ya,yb2])svg+=`<circle cx="${X(v)}" cy="${y}" r="5" fill="#fff" stroke="${tl}" stroke-width="2"/>`;
+  svg+=dim(X(0),yb2+26,X(seg),yb2+26,fmt(seg,2)+' m',{below:true})+dim(X(0),ya-30,X(L),ya-30,fmt(L,2)+' m lugs');
+  svg+=`<text x="${(x0+x1)/2}" y="${yb2+70}" text-anchor="middle" class="chart-label">PLAN · orange: intermediate frames under deck · dashed: end struts at lugs</text>`;
+  note=`Frames sit below the deck soffit, inside the beam depth, so they do not clash with the deck. Intermediate frames have to be fitted from the channel after the beams are in, and their length must suit the beam separation for each span (slotted holes or a set of lengths). End struts at the lugs are outside the deck and also take the inward sling pull. Not to scale.`;
+ }
+ $('sketchTitle').textContent=title;$('sketchSvg').innerHTML=`<svg viewBox="0 0 820 300" role="img" aria-label="${esc(title)}" style="width:100%;height:auto">${svg}</svg>`;$('sketchNote').textContent=note;
+}
 function render(){read();syncLe();
 if(state.catalogueId!=='custom'&&B.sections.some(p=>p.id===state.catalogueId)&&state.effectiveLength>0){
  state=B.resolveState(state);
@@ -38,7 +88,7 @@ last=B.calculate(state);try{localStorage.setItem('lifting-beam-v1',JSON.stringif
 $('warnings').hidden=invalid||!last.warnings.length;$('warnings').innerHTML=invalid?'':'<b>Check these assumptions</b><br>'+last.warnings.map(esc).join('<br>');
 if(invalid){$('analysis').hidden=activeTab!=='analysis';$('envelope').hidden=true;Array.from($('analysis').children).forEach(el=>el.hidden=!el.classList.contains('load-panel'));return;}Array.from($('analysis').children).forEach(el=>el.hidden=false);$('analysis').hidden=activeTab!=='analysis';$('envelope').hidden=activeTab!=='envelope';
 $('sectionbadge').textContent=state.section;$('diagramTitle').textContent=state.n===2?'Two-beam lift':'Single-beam analysis';$('sharefill').style.width=state.n===1?'100%':state.share+'%';$('share1').textContent='Beam 1 · '+(state.n===1?100:state.share)+'%';$('share2').textContent=state.n===2?'Beam 2 · '+fmt(100-state.share,0)+'%':'';$('share').disabled=state.n===1;
-$('beamdiagram').innerHTML=svgDiagram();$('payloadtotal').textContent=fmt(last.payload,2)+' t';$('taremass').textContent=fmt(last.tare,3)+' t';
+$('beamdiagram').innerHTML=svgDiagram();restraintSketch();$('payloadtotal').textContent=fmt(last.payload,2)+' t';$('taremass').textContent=fmt(last.tare,3)+' t';
 let m=Math.max(...last.beams.map(b=>b.u.maxM)),v=Math.max(...last.beams.map(b=>b.u.maxV)),d=Math.max(...last.beams.map(b=>b.v.maxD));
 $('metricM').innerHTML=fmt(m)+' <em>kNm</em>';$('metricV').innerHTML=fmt(v)+' <em>kN</em>';$('metricD').innerHTML=fmt(d)+' <em>mm</em>';
 $('metricMsub').textContent='Beam capacity: '+fmt(state.Mcap,1)+' kNm · Used: '+fmt(last.ratios[0]*100,1)+'%';$('metricVsub').textContent='Beam capacity: '+fmt(state.Vcap,1)+' kN · Used: '+fmt(last.ratios[1]*100,1)+'%';$('metricDsub').textContent='Deflection limit: '+fmt(state.L*1000/state.defRatio,1)+' mm · Used: '+fmt(last.ratios[2]*100,1)+'%';
