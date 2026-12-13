@@ -90,7 +90,7 @@ function hollowScreen(){
  panel.innerHTML='<h2>Hollow sections — independent beam comparison</h2><p>Catalogue masses from Steel Supplies RHS/SHS brochure; fabricated box masses calculated. Assumed fy 350 MPa, sharp corners, full composite bending for stacked tubes, summed individual torsion constants, effective length at least twice lug spacing. No external crossframes or deck restraint credited. Existing load pattern and factors are used.</p><div style="overflow-x:auto"><table><thead><tr><th>Section mm</th><th>Mass t/beam</th><th>Ix ×10⁶ mm⁴</th><th>Trial bending kNm</th><th>Trial utilisation %</th><th>Member ceiling t</th><th>Screening ceiling ÷ factor t</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><p><b>NOT A WLL OR VERIFIED CAPACITY.</b> Gross geometry and simplified elastic buckling/compression/shear models only; actual rounded-corner properties, steel grade, local buckling, stacked tube seam transfer, lug reinforcement, fatigue, deck retention and free-twist stability require independent design. No attachment tare included. Do not use these results to approve lifting.</p>';
 }
 
-function render(){read();syncLe();
+function render(){read();if(B.sections.find(p=>p.id===state.catalogueId)?.hollow){state.capBasis='ltb';$('capBasis').value='ltb';}syncLe();
 if(state.catalogueId!=='custom'&&B.sections.some(p=>p.id===state.catalogueId)&&state.effectiveLength>0){
  state=B.resolveState(state);
  ['section','mass','depth','I','As','Z','Mcap','Vcap'].forEach(k=>$(k).value=(k==='Mcap'||k==='Vcap')?Number(state[k].toFixed(1)):state[k]);
@@ -100,7 +100,7 @@ const auto=state.catalogueId!=='custom';
 ['Mcap','Vcap'].forEach(k=>$(k).readOnly=auto&&state.capBasis!=='verified');
 $('effectiveLength').disabled=!['ltb','boxed'].includes(state.capBasis);$('boxBox').hidden=state.capBasis!=='boxed';$('frameBox').hidden=state.capBasis!=='frames';$('ncapBox').hidden=!(state.angle>0&&(state.capBasis==='verified'||state.catalogueId==='custom'));$('restraintBox').hidden=state.capBasis!=='section';
 const p=state.sectionData;
-$('sectionInfo').textContent=auto&&p?p.d+' × '+p.bf+' mm; flange '+p.tf+' mm; web '+p.tw+' mm. '+(p.boxT?'Boxed with '+p.boxT+' mm side plates (fy '+p.fyp+' MPa): Iy '+fmt(p.Iy/1e6,1)+'×10⁶ mm⁴, J '+fmt(p.J/1e6,1)+'×10⁶ mm⁴, '+fmt(p.mass,1)+' kg/m. Design fy '+p.fy+' MPa.':'300PLUS fy flange/web '+p.fy+'/'+p.fyw+' MPa. Manufacturer Tables 9–10.')+(state.frames?' Cross-frames: '+state.frames.n+' bays of '+fmt(state.frames.seg,2)+' m, bay Mo '+fmt(state.frames.MoSeg,0)+' kNm, system Mgs '+fmt(state.frames.Mgs,0)+' kNm per beam ('+(state.frames.governs==='bay'?'bay governs':'system governs')+').':''):'Custom properties and capacities: verify every value.';
+$('sectionInfo').textContent=p?.hollow?'Hollow section trial: approximate sharp-corner geometry; assumed fy 350 MPa; no crossframes or deck restraint; effective length at least twice lug spacing. Not verified capacity.':auto&&p?p.d+' × '+p.bf+' mm; flange '+p.tf+' mm; web '+p.tw+' mm. '+(p.boxT?'Boxed with '+p.boxT+' mm side plates (fy '+p.fyp+' MPa): Iy '+fmt(p.Iy/1e6,1)+'×10⁶ mm⁴, J '+fmt(p.J/1e6,1)+'×10⁶ mm⁴, '+fmt(p.mass,1)+' kg/m. Design fy '+p.fy+' MPa.':'300PLUS fy flange/web '+p.fy+'/'+p.fyw+' MPa. Manufacturer Tables 9–10.')+(state.frames?' Cross-frames: '+state.frames.n+' bays of '+fmt(state.frames.seg,2)+' m, bay Mo '+fmt(state.frames.MoSeg,0)+' kNm, system Mgs '+fmt(state.frames.Mgs,0)+' kNm per beam ('+(state.frames.governs==='bay'?'bay governs':'system governs')+').':''):'Custom properties and capacities: verify every value.';
 $('sectionComparison').hidden=true;
 last=B.calculate(state);hollowScreen();try{localStorage.setItem('lifting-beam-v1',JSON.stringify(state));}catch(e){}let invalid=last.errors.length;$('errors').hidden=!invalid;$('errors').innerHTML=invalid?'<b>Check the inputs</b><br>'+last.errors.map(esc).join('<br>'):'';
 $('warnings').hidden=invalid||!last.warnings.length;$('warnings').innerHTML=invalid?'':'<b>Check these assumptions</b><br>'+last.warnings.map(esc).join('<br>');
@@ -133,7 +133,7 @@ fields.forEach(k=>$(k).addEventListener('input',()=>{
 if(k==='Mcap'||k==='Vcap')state[k]=Number($(k).value);
 if(k==='catalogueId'){
  read();
- if(state.catalogueId!=='custom'){if(!['section','boxed','frames'].includes(state.capBasis))state.capBasis='ltb';state=B.sectionState(state,state.catalogueId);populate();}
+ if(state.catalogueId!=='custom'){if(B.sections.find(p=>p.id===state.catalogueId)?.hollow||!['section','boxed','frames'].includes(state.capBasis))state.capBasis='ltb';state=B.sectionState(state,state.catalogueId);populate();}
  else if(['ltb','boxed','frames'].includes(state.capBasis)){state.capBasis='verified';$('capBasis').value='verified';}
 }
 if(k==='L')$('preset').value='custom';if(k==='effectiveLength')state.effectiveLengthManual=true;render();}));
