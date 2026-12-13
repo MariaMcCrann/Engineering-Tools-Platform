@@ -197,14 +197,14 @@ const SH=[[1,11.2,16.8],[1.5,12.7,19.1],[2,16,20.6],[3.25,19.1,26.9],[4.75,22.4,
 const BOLT={12:[84.3,76.2,113],16:[157,144,201],20:[245,225,314],24:[353,324,452],30:[561,519,707],36:[817,759,1018]};
 const UB=[["150UB14.0",75,7,5,150],["150UB18.0",75,9.5,6,155],["180UB16.1",90,7,4.5,173],["180UB18.1",90,8,5,175],["180UB22.2",90,10,6,179],["200UB18.2",99,7,4.5,198],["200UB22.3",133,7,5,202],["200UB25.4",133,7.8,5.8,203],["200UB29.8",134,9.6,6.3,207],["250UB25.7",124,8,5,248],["250UB31.4",146,8.6,6.1,252],["250UB37.3",146,10.9,6.4,256],["310UB32.0",149,8,5.5,298],["310UB40.4",165,10.2,6.1,304],["310UB46.2",166,11.8,6.7,307],["360UB44.7",171,9.7,6.9,352],["360UB50.7",171,11.5,7.3,356],["360UB56.7",172,13,8,359],["410UB53.7",178,10.9,7.6,403],["410UB59.7",178,12.8,7.8,406],["460UB67.1",190,12.7,8.5,454],["460UB74.6",190,14.5,9.1,457],["460UB82.1",191,16,9.9,460],["530UB82.0",209,13.2,9.6,528],["530UB92.4",209,15.6,10.2,533],["610UB101",228,14.8,10.6,602],["610UB113",228,17.3,11.2,607],["610UB125",229,19.6,11.9,612]];
 const lugBase={gr:"250",fy:250,fu:410,conn:"shackle",sh:"6",shW:8.5,shP:28.7,shJ:42.9,Dp:30,fyp:300,tcl:12,gap:2,att:"weld",wt:"fillet",leg:8,fuw:"480",cat:"SP",bolt:"20",bgr:"8.8",thr:"N",nx:2,ny:2,sx:110,sy:130,tp:20,Lp:200,pry:1.25,ori:"long"};
-const DEF={proj:{name:"McEwan Bridge lifting beam",num:"",by:"",chk:"",date:""},
+const DEF={support:{"supportType":"UB","shsChoice":"B","shsD":400,"shsB":400,"shsT":16,"shsFy":350,"shsLen":300,"shsRFy":350,"shsDia":20,"shsLeg":8,"shsFu":480,"shsPad":20},proj:{name:"McEwan Bridge lifting beam",num:"",by:"",chk:"",date:""},
  ld:{mode:"auto",systemMass:70,beamShare:50,topShare:50,loadBasis:"perBeam",wll:6,wb:0.4,gam:1.5,dyn:1.25,proof:2,top:"single",beta:60,nb:2,share:50,thb:0,psi:5},
  beam:{sec:"310UB40.4",d:304,bf:165,tf:10.2,tw:6.1,fyf:300,L:3000,sb:2600,st:1200,le:3000,am:1},
  lugs:{top:{...lugBase,t:20,R:50,Dh:31,h:70,Lb:180,tc:6,Rc:40},
        bot:{...lugBase,t:20,R:40,Dh:25,h:55,Lb:120,tc:0,Rc:0,sh:"4",shW:4.75,shP:22.4,shJ:31.8,leg:6}}};
 const clone=o=>JSON.parse(JSON.stringify(o));
 let S=clone(DEF), cur="top", prev=null;
-const merge=s=>{const o=s.lugs.top||{};return{proj:{...DEF.proj,...s.proj},ld:{...DEF.ld,...s.ld},beam:{...DEF.beam,...(s.beam||(o.sec?{sec:o.sec,bf:o.bf,tf:o.tf,tw:o.tw,fyf:o.fyf,d:(UB.find(u=>u[0]===o.sec)||[])[4]||DEF.beam.d}:{}))},lugs:{top:{...DEF.lugs.top,...s.lugs.top},bot:{...DEF.lugs.bot,...s.lugs.bot}}}};
+const merge=s=>{const o=s.lugs.top||{};return{support:{...DEF.support,...s.support},proj:{...DEF.proj,...s.proj},ld:{...DEF.ld,...s.ld},beam:{...DEF.beam,...(s.beam||(o.sec?{sec:o.sec,bf:o.bf,tf:o.tf,tw:o.tw,fyf:o.fyf,d:(UB.find(u=>u[0]===o.sec)||[])[4]||DEF.beam.d}:{}))},lugs:{top:{...DEF.lugs.top,...s.lugs.top},bot:{...DEF.lugs.bot,...s.lugs.bot}}}};
 try{const s=JSON.parse(localStorage.getItem("lugtool.v1"));if(s&&s.ld&&s.lugs)S=merge(s)}catch(e){}
 const save=()=>{try{localStorage.setItem("lugtool.v1",JSON.stringify(S))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -286,7 +286,7 @@ function calc(w,psiO){
  }else add(g3,"CJP butt weld","AS 4100 9.7.2.7, matching consumable",svm,0.9*fy,"MPa","Capacity equals the parent plate; same stresses as the base section",0.9,"str",true);
 
  const g4="Beam and base plate";
- if($("#supportType").value==="SHS"){wn.push(["warn","SHS support: UB local checks omitted. See preliminary connection checks at top; complete connection not verified."]);return{Sst,P,V,H,Fz,th,psi,ck,wn,Dp,jaw,fy,fu,b,tt,An,weldSizing};}
+ if(S.support.supportType==="SHS"){wn.push(["warn","SHS support: UB local checks omitted. See preliminary connection checks at top; complete connection not verified."]);return{Sst,P,V,H,Fz,th,psi,ck,wn,Dp,jaw,fy,fu,b,tt,An,weldSizing};}
  if(G.att==="bolted"){
   const bs=BOLT[G.bolt],db=+G.bolt,fuf=G.bgr==="8.8"?830:400,nx=Math.max(2,+G.nx|0),ny=Math.max(2,+G.ny|0),sx=+G.sx,sy=+G.sy,n=nx*ny,lev=h+tp,pry=+G.pry||1;
   let Sx=0,Sy=0;for(let i=0;i<nx;i++)Sx+=((i-(nx-1)/2)*sx)**2*ny;for(let j=0;j<ny;j++)Sy+=((j-(ny-1)/2)*sy)**2*nx;
@@ -396,7 +396,7 @@ const BF=B=>{const cu=B.sec==="c";return[{k:"sec",l:"Section",opts:[...UB.map(u=
 function renderBm(){$("#bmIn").innerHTML=`<fieldset><legend>Section and geometry</legend><div class="grid">${BF(S.beam).map(o=>field("b_"+o.k,o,o.val??S.beam[o.k])).join("")}</div></fieldset><p class="note">Section properties are calculated from d, bf, tf and tw, ignoring root radii, which is slightly conservative. The beam hangs from the top lug(s), with the bottom lug loads factored by γδ plus factored self weight. Leave le at the full beam length unless the beam is braced; αm = 1.0 is conservative.</p>`}
 function rowsHtml(ck){return ck.map(c=>{const d=c.unit==="MPa"||c.unit==="kN"?1:c.unit==="kN/mm"?3:c.unit===""?2:c.unit==="kNm"?2:1;return`<tr><td>${esc(c.name)}</td><td>${esc(c.cl)}</td><td class="f">${esc(c.fx)}</td><td class="n">${f(c.dem,d)} ${c.unit}</td><td class="n">${f(c.cap,d)} ${c.unit}</td><td class="n">${f(c.u,2)}</td><td class="res${c.u>1?" fail":""}">${c.u>1?"FAIL":"OK"}</td></tr>`}).join("")}
 function renderBeam(){
- if(clamped(S.ld)||$("#supportType").value==="SHS"){ $("#bBig").textContent="—";$("#bBig").className="big";$("#bPill").textContent="NOT ASSESSED";$("#bPill").className="pill warn";$("#bGov").textContent="Use the detailed Lifting Beams tool for supported payload and independently verified stability.";$("#bFacts").innerHTML="";$("#bMsgs").innerHTML="<li class=\"warn\">Global beam, deck contact, retention and stability require separate verification. Lug results alone do not establish system WLL.</li>";$("#bcalc tbody").innerHTML="";$("#bsv").innerHTML="";return; }
+ if(clamped(S.ld)||S.support.supportType==="SHS"){ $("#bBig").textContent="—";$("#bBig").className="big";$("#bPill").textContent="NOT ASSESSED";$("#bPill").className="pill warn";$("#bGov").textContent="Use the detailed Lifting Beams tool for supported payload and independently verified stability.";$("#bFacts").innerHTML="";$("#bMsgs").innerHTML="<li class=\"warn\">Global beam, deck contact, retention and stability require separate verification. Lug results alone do not establish system WLL.</li>";$("#bcalc tbody").innerHTML="";$("#bsv").innerHTML="";return; }
  const r=calcBeam(),gv=gov(r),err=r.wn.some(w=>w[0]==="err");
  $("#bBig").textContent=f(gv.u,2);$("#bBig").className="big"+(gv.u>1||err?" fail":"");
  const p=$("#bPill");p.textContent=err?"Fix inputs":gv.u>1?"FAIL":"CHECKS ONLY — REVIEW";p.className="pill"+(err||gv.u>1?" fail":" warn");
@@ -503,17 +503,17 @@ function drawLug(r){
 /* ---------- results ---------- */
 
 function shsConceptRender(){
- const active=$("#supportType").value==="SHS";$("#shsFields").hidden=!active;if(!active)return;
- const c=$("#shsChoice").value,pad=c==="C"?0:Math.max(0,Number($("#shsPad").value)||0),h=Number(S.lugs.top.h),r=calc("top"),e=h+pad;
+ const active=S.support.supportType==="SHS";$("#shsFields").hidden=!active;if(!active)return;
+ const c=S.support.shsChoice,pad=c==="C"?0:Math.max(0,Number(S.support.shsPad)||0),h=Number(S.lugs.top.h),r=calc("top"),e=h+pad;
  const shell='<path d="M65 85 H235 V255 H65 Z M72 92 V248 H228 V92 Z" fill="#527fa3" fill-rule="evenodd"/>';
  const plate=pad>0?'<rect x="60" y="75" width="180" height="10" fill="#c7954d"/>':'';
  const y=pad>0?75:85;
  const lug='<path d="M137 '+y+' V38 A13 13 0 0 1 163 38 V'+y+' Z" fill="#a5b7c5" stroke="#527fa3"/><circle cx="150" cy="39" r="6" fill="white"/>';
  const diaphragm=c==="B"?'<rect x="72" y="92" width="156" height="156" fill="#278b78" opacity=".35" stroke="#278b78" stroke-dasharray="5 3"/>':c==="C"?'<rect x="137" y="85" width="26" height="145" fill="#278b78"/><path d="M72 150 H228" stroke="#278b78" stroke-width="8" stroke-dasharray="5 3"/>':'';
  const notes={A:"Distribution plate must transfer forces to the SHS side walls; top wall bending, punching and perimeter welds require design. Plate alone does not guarantee adequate distribution.",B:"Transverse diaphragms beneath the lug, with optional external plate. Check longitudinal force transfer, diaphragm spacing and weld access from the beam ends.",C:"Lug extends into SHS and connects to internal reinforcement. Slot weakens the top wall; verify net section, stress concentrations, welds and fatigue."};
- $("#shsSketch").innerHTML='<svg viewBox="0 0 300 280" style="width:100%;max-width:360px;height:auto" role="img" aria-label="Conceptual SHS cross section">'+shell+diaphragm+plate+lug+'<text x="150" y="272" text-anchor="middle" fill="currentColor" font-size="12">400 × 400 × 16 SHS — not to scale</text></svg><p>'+notes[c]+'</p>';
+ $("#shsSketch").innerHTML='<svg viewBox="0 0 300 280" style="width:100%;max-width:360px;height:auto" role="img" aria-label="Conceptual SHS cross section">'+shell+diaphragm+plate+lug+'<text x="150" y="272" text-anchor="middle" fill="currentColor" font-size="12">'+esc(S.support.shsD)+' × '+esc(S.support.shsB)+' × '+esc(S.support.shsT)+' hollow section — not to scale</text></svg><p>'+notes[c]+'</p>';
  $("#shsActions").textContent="Current top lug design actions (existing load inputs): V = "+f(r.V,1)+" kN, H = "+f(r.H,1)+" kN, Fz = "+f(r.Fz,1)+" kN. Trial pin height above SHS = "+f(e,1)+" mm; longitudinal eccentric moment = "+f(r.H*e/1000,2)+" kNm; transverse eccentric moment = "+f(r.Fz*e/1000,2)+" kNm. Enter this pin height separately in the beam calculator. Complete SHS connection capacity not verified.";
- const num=id=>Number($("#"+id).value),D=num("shsD"),B=num("shsB"),t=num("shsT"),fy=num("shsFy"),L=num("shsLen"),fr=num("shsRFy"),td=num("shsDia"),leg=num("shsLeg"),fu=num("shsFu"),span=B-2*t;
+ const num=id=>Number(S.support[id]),D=num("shsD"),B=num("shsB"),t=num("shsT"),fy=num("shsFy"),L=num("shsLen"),fr=num("shsRFy"),td=num("shsDia"),leg=num("shsLeg"),fu=num("shsFu"),span=B-2*t;
  if(!(D>2*t&&span>0&&t>0&&fy>0&&L>0&&fr>0&&td>0&&leg>0&&fu>0)){ $("#shsCapacity").textContent="Invalid geometry or material inputs.";return;}
  const rows=[],add=(name,dem,cap,unit)=>rows.push("<tr><td>"+name+"</td><td>"+f(dem,2)+" "+unit+"</td><td>"+f(cap,2)+" "+unit+"</td><td>"+f(dem/cap,2)+"</td></tr>");
  const V=Math.abs(r.V),H=Math.abs(r.H),F=Math.abs(r.Fz),side=V/2+F*e/span;
@@ -524,10 +524,9 @@ function shsConceptRender(){
  add("Two side seam direct resultant (no moment credit)",Math.hypot(V,H,F),2*L*.8*.6*fu*.707*leg/1000,"kN");
  $("#shsCapacity").innerHTML="<h3>Preliminary component capacity screens</h3><p>Idealised independent load paths; no combined system capacity. Effective length is assumed, not verified. Strip model assumes central point load and simple side supports; diaphragm and seam checks are gross direct-action screens only.</p><div class=scroll><table><thead><tr><th>Check</th><th>Demand</th><th>Resistance</th><th>Ratio</th></tr></thead><tbody>"+rows.join("")+"</tbody></table></div><p><b>Connection NOT VERIFIED:</b> punching, local buckling, moment transfer into seams, diaphragm bending, actual effective lengths, fatigue and interaction remain outstanding. A ratio below one does not establish connection capacity.</p>";
 }
-["supportType","shsD","shsB","shsT","shsFy","shsLen","shsRFy","shsDia","shsLeg","shsFu"].forEach(id=>$("#"+id).addEventListener("change",render));
-$("#shsChoice").addEventListener("change",shsConceptRender);
-$("#shsPad").addEventListener("input",shsConceptRender);
-$("#shsConceptOpen").addEventListener("click",()=>{$("#supportType").value="SHS";render();$("#shsConcept").scrollIntoView({behavior:"smooth"});});
+const syncSupport=()=>Object.keys(DEF.support).forEach(id=>$("#"+id).value=S.support[id]);
+Object.keys(DEF.support).forEach(id=>$("#"+id).addEventListener("change",()=>{S.support[id]=typeof DEF.support[id]==="number"?Number($("#"+id).value):$("#"+id).value;render();save();}));
+$("#shsConceptOpen").addEventListener("click",()=>{S.support.supportType="SHS";syncSupport();render();save();$("#shsConcept").scrollIntoView({behavior:"smooth"});});
 
 function render(){
  shsConceptRender();
@@ -536,7 +535,7 @@ function render(){
  if(!clamped(L)&&L.share<100/Math.max(1,L.nb))r.wn.unshift(["warn",`The share on one bottom lug is below an equal split (${f(100/L.nb,0)}%).`]);
  const fail=gv.u>1||err;
  $("#vBig").textContent=f(gv.u,2);$("#vBig").className="big"+(fail?" fail":"");
- const p=$("#vPill");p.textContent=err?"Fix inputs":gv.u>1?"FAIL":$("#supportType").value==="SHS"?"LUG ONLY — REVIEW":gv.u>0.9?"OK, little margin":"OK";p.className="pill"+(err||gv.u>1?" fail":gv.u>0.9?" warn":"");
+ const p=$("#vPill");p.textContent=err?"Fix inputs":gv.u>1?"FAIL":S.support.supportType==="SHS"?"LUG ONLY — REVIEW":gv.u>0.9?"OK, little margin":"OK";p.className="pill"+(err||gv.u>1?" fail":gv.u>0.9?" warn":"");
  $("#vGov").innerHTML=`Governing: <b>${esc(gv.name)}</b>`;
  const pr=proof(cur,r);
  $("#facts").innerHTML=[["Static sling S",f(r.Sst,1)+" kN"],["Design P*",f(r.P,1)+" kN"],["V / H / Fz",`${f(r.V,0)} / ${f(r.H,0)} / ${f(r.Fz,0)}`],["Calculated angle limit (partial)",maxOop(cur)],...(r.weldSizing?[["Required fillet leg (strength only)",f(r.weldSizing.leg,2)+" mm"],["Required throat (strength only)",f(r.weldSizing.throat,2)+" mm"],["Adopted fillet leg",f(r.weldSizing.adopted,1)+" mm"]]:[]),[`Proof ${f(L.proof,1)}×, φ = 1`,f(pr,2)+(pr>1?" yields":"")],["fy / fu",`${r.fy} / ${r.fu}`]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("");
@@ -552,7 +551,8 @@ function sheet(){
  const L=S.ld,P=S.proj,lines=[`LIFTING BEAM LUG DESIGN`,`Project: ${P.name}  No: ${P.num}`,`Designed: ${P.by}  Checked: ${P.chk}  Date: ${P.date}`,``,
  `Beam payload ${payload(L)} t, input basis ${L.loadBasis}, system mass ${L.systemMass} t, beam share ${L.beamShare}%, upper lug share ${L.topShare}% (system/share fields apply in clamped mode only), beam + rigging ${L.wb} t, γ ${L.gam}, δ ${L.dyn}, proof ${L.proof}×WLL, out of plane ψ ${L.psi}°`,
  `Top: ${L.top==="single"?"single lug":"two lugs, bridle β "+L.beta+"°"}. ${clamped(L)?"Supported payload — no bottom lugs; deck retention not assessed.":`Bottom: ${L.nb} lugs, max share ${L.share}%, sling ${L.thb}° from vertical`}`];
- if(clamped(L)){lines.push("","== LIFTING BEAM ==","NOT ASSESSED — use detailed lifting beam assessment; deck contact, retention and stability require verification.")}else{const B=S.beam,r=calcBeam(),gv=gov(r);lines.push("","== LIFTING BEAM ==",`${B.sec==="c"?"Custom":B.sec} d ${B.d} bf ${B.bf} tf ${B.tf} tw ${B.tw}, fy ${B.fyf}, L ${B.L}, bottom spacing ${B.sb}${S.ld.top==="pair"?", top spacing "+B.st:""}, le ${B.le}, αm ${B.am}`,`M* ${f(Math.abs(r.Mmax)/1e3,1)} kNm, V* ${f(r.Vmax,1)} kN, N* ${f(r.Nst,1)} kN`);
+ if(S.support.supportType==="SHS"){shsConceptRender();lines.push("","== HOLLOW SECTION SUPPORT — PRELIMINARY ==",...Object.entries(S.support).map(([k,v])=>k+": "+v),$("#shsActions").textContent,...Array.from($("#shsCapacity").querySelectorAll("tr")).map(tr=>Array.from(tr.cells).map(td=>td.textContent).join(" | ")),"Connection NOT VERIFIED. Effective transfer length assumed; punching, local buckling, eccentric weld transfer, diaphragm bending, fatigue and interaction outstanding. Unequal beam and lug shares require independent verification.");}
+ if(clamped(L)||S.support.supportType==="SHS"){lines.push("","== LIFTING BEAM ==","NOT ASSESSED — use detailed lifting beam assessment; deck contact, retention and stability require verification.")}else{const B=S.beam,r=calcBeam(),gv=gov(r);lines.push("","== LIFTING BEAM ==",`${B.sec==="c"?"Custom":B.sec} d ${B.d} bf ${B.bf} tf ${B.tf} tw ${B.tw}, fy ${B.fyf}, L ${B.L}, bottom spacing ${B.sb}${S.ld.top==="pair"?", top spacing "+B.st:""}, le ${B.le}, αm ${B.am}`,`M* ${f(Math.abs(r.Mmax)/1e3,1)} kNm, V* ${f(r.Vmax,1)} kN, N* ${f(r.Nst,1)} kN`);
   r.ck.forEach(c=>lines.push(`${c.name} [${c.cl}]\t${f(c.dem,2)} / ${f(c.cap,2)} ${c.unit}\t${f(c.u,2)}\t${c.u>1?"FAIL":"OK"}`));r.wn.forEach(x=>lines.push(`NOTE: ${x[1]}`));lines.push(`Governing: ${gv.name} ${f(gv.u,2)}.`)}
  for(const w of(clamped(L)?["top"]:["top","bot"])){const G=S.lugs[w],r=calc(w),gv=gov(r);
   lines.push("",`== ${w==="top"?"TOP":"BOTTOM"} LUG ==`,`t ${G.t}, R ${G.R}, Dh ${G.Dh}, h ${G.h}, Lb ${G.Lb}, cheeks ${G.tc>0?G.tc+" mm, Rc "+G.Rc:"none"}, fy/fu ${r.fy}/${r.fu}, pin ${f(r.Dp,1)} mm`,
@@ -583,7 +583,7 @@ $("#cpSheet").addEventListener("click",()=>copy(sheet(),"Calc sheet copied. It p
 $("#print").addEventListener("click",()=>{try{window.print()}catch(e){$("#toast").textContent="Printing is blocked here. Use Copy calc sheet instead."}});
 $("#cpJson").addEventListener("click",()=>copy(JSON.stringify(S),"Inputs copied."));
 $("#ldJson").addEventListener("click",()=>{try{const s=JSON.parse($("#jsonTa").value);if(!s.ld||!s.lugs)throw 0;S=merge(s);boot();$("#toast").textContent="Inputs loaded."}catch(e){$("#toast").textContent="That text is not a saved set of inputs."}});
-$("#boxedPreset").addEventListener("click",()=>{prev=clone(S);Object.assign(S.ld,{mode:"clamped",loadBasis:"system",systemMass:70,beamShare:60,topShare:55,wb:2.6,gam:1.5,dyn:1.25,proof:1.04+9.6/70,top:"pair",beta:60,nb:0,psi:5});Object.assign(S.beam,{sec:"610UB125",d:611.6,bf:229,tf:19.6,tw:11.9,fyf:280,L:10500,st:9900,le:13860});Object.assign(S.lugs.top,{gr:"350",t:50,R:80,Dh:63,h:90,Lb:300,tc:0,Rc:0,conn:"shackle",sh:"c",shW:35,shP:56,shJ:83,att:"weld",wt:"fillet",leg:16,fuw:"480",cat:"SP",ori:"long"});cur="top";boot();$("#undo").hidden=false;$("#toast").textContent="Trial boxed beam case loaded; no fabrication approval. Tare allowance, hole and proof case require verification.";});
+$("#boxedPreset").addEventListener("click",()=>{prev=clone(S);S.support.supportType="UB";Object.assign(S.ld,{mode:"clamped",loadBasis:"system",systemMass:70,beamShare:60,topShare:55,wb:2.6,gam:1.5,dyn:1.25,proof:1.04+9.6/70,top:"pair",beta:60,nb:0,psi:5});Object.assign(S.beam,{sec:"610UB125",d:611.6,bf:229,tf:19.6,tw:11.9,fyf:280,L:10500,st:9900,le:13860});Object.assign(S.lugs.top,{gr:"350",t:50,R:80,Dh:63,h:90,Lb:300,tc:0,Rc:0,conn:"shackle",sh:"c",shW:35,shP:56,shJ:83,att:"weld",wt:"fillet",leg:16,fuw:"480",cat:"SP",ori:"long"});cur="top";boot();$("#undo").hidden=false;$("#toast").textContent="Trial boxed beam case loaded; no fabrication approval. Tare allowance, hole and proof case require verification.";});
 $("#reset").addEventListener("click",()=>{prev=clone(S);S=clone(DEF);boot();$("#undo").hidden=false;$("#toast").textContent="Reset to the example."});
 $("#undo").addEventListener("click",()=>{if(prev){S=prev;prev=null;boot();$("#undo").hidden=true;$("#toast").textContent="Restored."}});
 const projectKey="lugtool.projects.v1";
@@ -597,8 +597,8 @@ $("#exportProject").addEventListener("click",()=>{const url=URL.createObjectURL(
 $("#importProject").addEventListener("click",()=>$("#projectFile").click());
 $("#projectFile").addEventListener("change",async e=>{try{const file=e.target.files[0];if(file)restoreProject(JSON.parse(await file.text()));}catch(err){$("#toast").textContent="Invalid project file.";}finally{e.target.value="";}});
 refreshProjects();
-function boot(){PROJ.forEach(([k])=>$("#p_"+k).value=S.proj[k]||"");renderLd();renderBm();renderLug();render()}
-const ro=new ResizeObserver(()=>{drawRig();drawLug(calc(cur));if(!clamped(S.ld))drawBeam(calcBeam())});ro.observe($("#rigfig"));ro.observe($("#bmfig"));ro.observe($("#lugfig"));
+function boot(){syncSupport();PROJ.forEach(([k])=>$("#p_"+k).value=S.proj[k]||"");renderLd();renderBm();renderLug();render()}
+const ro=new ResizeObserver(()=>{drawRig();drawLug(calc(cur));if(!clamped(S.ld)&&S.support.supportType!=="SHS")drawBeam(calcBeam())});ro.observe($("#rigfig"));ro.observe($("#bmfig"));ro.observe($("#lugfig"));
 boot();
 }
 </script>
