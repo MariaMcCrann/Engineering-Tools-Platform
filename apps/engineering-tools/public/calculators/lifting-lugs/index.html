@@ -165,7 +165,7 @@ textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,Menlo,monospace;
    <button class="btn" id="importProject">Open project file</button>
    <input type="file" id="projectFile" accept=".json,application/json" hidden>
    <button class="btn" id="reset">Reset to example</button>
-<button class="btn" id="boxedPreset">610UB125 boxed — trial lug design</button>
+<button class="btn" id="boxedPreset">610UB125 boxed — trial lug design</button><button class="btn" id="shsConceptOpen">SHS 400 × 400 × 16 — connection options</button>
    <button class="btn" id="undo" hidden>Undo reset</button>
   </div>
   <div id="toast" role="status"></div>
@@ -173,6 +173,7 @@ textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,Menlo,monospace;
  </div>
 </section>
 
+<section class="band" id="shsConcept" style="background:var(--pan)"><div class="wrap"><h2>SHS 400 × 400 × 16 — lifting lug connection concepts</h2><p class="note"><b>Concept study only — SHS connection NOT ASSESSED.</b> Existing UB flange/web calculations are not applicable to this SHS. Selecting a concept does not change or validate the existing numerical lug checks.</p><label for="shsChoice">Connection arrangement</label><select id="shsChoice"><option value="A">A — External distribution plate</option><option value="B" selected>B — Internal diaphragms and optional distribution plate</option><option value="C">C — Through-plate lug</option></select><label for="shsPad">Trial distribution plate thickness (mm)</label><input type="number" id="shsPad" min="0" max="100" value="20"><div id="shsSketch"></div><p id="shsActions"></p><p class="note"><b>Load distribution warning:</b> The deck rests on two independent beams, without positive attachment. Crane spreader bars maintain spacing but do not guarantee equal load sharing. Deck centre of gravity, bearing locations, sling lengths, stiffness, tilt and hoisting dynamics may increase individual reactions. Investigate 50/50, 55/45 and 60/40 beam shares and unequal lug shares; these are sensitivity cases, not established maximums. Verify stability, sliding, rollover and retention separately.</p><p class="note">Check actual SHS grade, corner radii, top-wall plastification/punching, side-wall yielding/buckling, diaphragm and weld load paths, combined forces, fatigue, shackle clearance, fabrication access and inspection. No fabrication approval.</p></div></section>
 <section class="band" style="background:var(--pan)">
  <div class="wrap">
   <h2>Design basis and limits</h2>
@@ -498,7 +499,24 @@ function drawLug(r){
 }
 
 /* ---------- results ---------- */
+
+function shsConceptRender(){
+ const c=$("#shsChoice").value,pad=c==="C"?0:Math.max(0,Number($("#shsPad").value)||0),h=Number(S.lugs.top.h),r=calc("top"),e=h+pad;
+ const shell='<path d="M65 85 H235 V255 H65 Z M72 92 V248 H228 V92 Z" fill="#527fa3" fill-rule="evenodd"/>';
+ const plate=pad>0?'<rect x="60" y="75" width="180" height="10" fill="#c7954d"/>':'';
+ const y=pad>0?75:85;
+ const lug='<path d="M137 '+y+' V38 A13 13 0 0 1 163 38 V'+y+' Z" fill="#a5b7c5" stroke="#527fa3"/><circle cx="150" cy="39" r="6" fill="white"/>';
+ const diaphragm=c==="B"?'<rect x="72" y="92" width="156" height="156" fill="#278b78" opacity=".35" stroke="#278b78" stroke-dasharray="5 3"/>':c==="C"?'<rect x="137" y="85" width="26" height="145" fill="#278b78"/><path d="M72 150 H228" stroke="#278b78" stroke-width="8" stroke-dasharray="5 3"/>':'';
+ const notes={A:"Distribution plate must transfer forces to the SHS side walls; top wall bending, punching and perimeter welds require design. Plate alone does not guarantee adequate distribution.",B:"Transverse diaphragms beneath the lug, with optional external plate. Check longitudinal force transfer, diaphragm spacing and weld access from the beam ends.",C:"Lug extends into SHS and connects to internal reinforcement. Slot weakens the top wall; verify net section, stress concentrations, welds and fatigue."};
+ $("#shsSketch").innerHTML='<svg viewBox="0 0 300 280" style="width:100%;max-width:360px;height:auto" role="img" aria-label="Conceptual SHS cross section">'+shell+diaphragm+plate+lug+'<text x="150" y="272" text-anchor="middle" fill="currentColor" font-size="12">400 × 400 × 16 SHS — not to scale</text></svg><p>'+notes[c]+'</p>';
+ $("#shsActions").textContent="Current top lug design actions (existing load inputs): V = "+f(r.V,1)+" kN, H = "+f(r.H,1)+" kN, Fz = "+f(r.Fz,1)+" kN. Trial pin height above SHS = "+f(e,1)+" mm; longitudinal eccentric moment = "+f(r.H*e/1000,2)+" kNm; transverse eccentric moment = "+f(r.Fz*e/1000,2)+" kNm. Enter this pin height separately in the beam calculator. No SHS connection capacity calculated.";
+}
+$("#shsChoice").addEventListener("change",shsConceptRender);
+$("#shsPad").addEventListener("input",shsConceptRender);
+$("#shsConceptOpen").addEventListener("click",()=>{shsConceptRender();$("#shsConcept").scrollIntoView({behavior:"smooth"});});
+
 function render(){
+ shsConceptRender();
  const L=S.ld;$("#bBot").hidden=clamped(L);if(clamped(L)&&cur==="bot"){cur="top";$("#bTop").setAttribute("aria-pressed","true");$("#bBot").setAttribute("aria-pressed","false");renderLug()}const r=calc(cur),gv=gov(r),err=r.wn.some(w=>w[0]==="err");
  $("#wllTag").textContent=f(payload(L),1)+" t";$("#wllSub").textContent=`${clamped(L)?"Supported payload — no bottom lugs":(L.nb|0)+" bottom lugs"}, ${L.top==="single"?"1 top lug":"2 top lugs"}`;
  if(!clamped(L)&&L.share<100/Math.max(1,L.nb))r.wn.unshift(["warn",`The share on one bottom lug is below an equal split (${f(100/L.nb,0)}%).`]);
