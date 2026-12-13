@@ -72,6 +72,24 @@ function restraintSketch(){
  }
  $('sketchTitle').textContent=title;$('sketchSvg').innerHTML=`<svg viewBox="0 0 820 300" role="img" aria-label="${esc(title)}" style="width:100%;height:auto">${svg}</svg>`;$('sketchNote').textContent=note;
 }
+
+function hollowScreen(){
+ let panel=$('hollowScreen');
+ if(!panel){panel=document.createElement('section');panel.id='hollowScreen';panel.className='panel';$('analysis').appendChild(panel);}
+ const options=[[300,200,16,111,1],[350,250,16,136,1],[400,200,16,136,1],[400,300,16,161,1],[300,300,16,136,1],[350,350,16,161,1],[400,400,16,186,1],[300,300,16,136,2],[400,200,16,136,2],[600,300,16,0,1],[600,300,20,0,1]];
+ const rows=options.map(([d,b,t,m,n])=>{
+ const A=b*d-(b-2*t)*(d-2*t),Ix=(b*d**3-(b-2*t)*(d-2*t)**3)/12,Iy=n*(d*b**3-(d-2*t)*(b-2*t)**3)/12,I=n*(Ix+(n===2?A*d*d/4:0)),Z=2*I/(n*d),J=n*4*((b-t)*(d-t))**2/(2*(b+d-2*t)/t),mass=n*(m||A*.00785),fy=350;
+ // Sharp corner geometry, no composite torsion enhancement; no credit for external restraints.
+ const le=Math.max(2*state.L,state.effectiveLength||0)*1000,Mo=Math.sqrt(Math.PI**2*state.E*Iy/le**2*state.G*J)/1e6,Ms=fy*Z/1e6,Mcap=.9*Ms*Math.min(1,1.8/(Math.sqrt((Ms/Mo)**2+3)+Ms/Mo));
+ const Vcap=.9*.6*fy*2*n*t*(d-2*t)/1000;
+ const Ag=n*A,Ne=Math.PI**2*state.E*Math.min(I,Iy)/le**2/1000,Ny=fy*Ag/1000,Ncap=.9/(1/Ne+1/Ny);
+ const next={...state,catalogueId:'custom',capBasis:'verified',sectionData:null,compression:null,sectionM:Mcap,section:'Hollow trial',mass,depth:n*d,I,Z,As:2*n*t*(d-2*t),Mcap,Vcap,Ncap};
+ const q=B.comparison(next);
+ return '<tr><td>'+ (n===2?'2 × ':'')+d+' × '+b+' × '+t+(m?'':' fabricated')+'</td><td>'+fmt(mass*(state.L+2*state.o)/1000,3)+'</td><td>'+fmt(I/1e6,1)+'</td><td>'+fmt(Mcap,1)+'</td><td>'+fmt(q.ratio*100,1)+'</td><td>'+fmt(q.ceiling,2)+'</td><td>'+fmt(q.wll,2)+'</td></tr>';
+ });
+ panel.innerHTML='<h2>Hollow sections — independent beam comparison</h2><p>Catalogue masses from Steel Supplies RHS/SHS brochure; fabricated box masses calculated. Assumed fy 350 MPa, sharp corners, full composite bending for stacked tubes, summed individual torsion constants, effective length at least twice lug spacing. No external crossframes or deck restraint credited. Existing load pattern and factors are used.</p><div style="overflow-x:auto"><table><thead><tr><th>Section mm</th><th>Mass t/beam</th><th>Ix ×10⁶ mm⁴</th><th>Trial bending kNm</th><th>Trial utilisation %</th><th>Member ceiling t</th><th>Screening ceiling ÷ factor t</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><p><b>NOT A WLL OR VERIFIED CAPACITY.</b> Gross geometry and simplified elastic buckling/compression/shear models only; actual rounded-corner properties, steel grade, local buckling, stacked tube seam transfer, lug reinforcement, fatigue, deck retention and free-twist stability require independent design. No attachment tare included. Do not use these results to approve lifting.</p>';
+}
+
 function render(){read();syncLe();
 if(state.catalogueId!=='custom'&&B.sections.some(p=>p.id===state.catalogueId)&&state.effectiveLength>0){
  state=B.resolveState(state);
@@ -84,7 +102,7 @@ $('effectiveLength').disabled=!['ltb','boxed'].includes(state.capBasis);$('boxBo
 const p=state.sectionData;
 $('sectionInfo').textContent=auto&&p?p.d+' × '+p.bf+' mm; flange '+p.tf+' mm; web '+p.tw+' mm. '+(p.boxT?'Boxed with '+p.boxT+' mm side plates (fy '+p.fyp+' MPa): Iy '+fmt(p.Iy/1e6,1)+'×10⁶ mm⁴, J '+fmt(p.J/1e6,1)+'×10⁶ mm⁴, '+fmt(p.mass,1)+' kg/m. Design fy '+p.fy+' MPa.':'300PLUS fy flange/web '+p.fy+'/'+p.fyw+' MPa. Manufacturer Tables 9–10.')+(state.frames?' Cross-frames: '+state.frames.n+' bays of '+fmt(state.frames.seg,2)+' m, bay Mo '+fmt(state.frames.MoSeg,0)+' kNm, system Mgs '+fmt(state.frames.Mgs,0)+' kNm per beam ('+(state.frames.governs==='bay'?'bay governs':'system governs')+').':''):'Custom properties and capacities: verify every value.';
 $('sectionComparison').hidden=true;
-last=B.calculate(state);try{localStorage.setItem('lifting-beam-v1',JSON.stringify(state));}catch(e){}let invalid=last.errors.length;$('errors').hidden=!invalid;$('errors').innerHTML=invalid?'<b>Check the inputs</b><br>'+last.errors.map(esc).join('<br>'):'';
+last=B.calculate(state);hollowScreen();try{localStorage.setItem('lifting-beam-v1',JSON.stringify(state));}catch(e){}let invalid=last.errors.length;$('errors').hidden=!invalid;$('errors').innerHTML=invalid?'<b>Check the inputs</b><br>'+last.errors.map(esc).join('<br>'):'';
 $('warnings').hidden=invalid||!last.warnings.length;$('warnings').innerHTML=invalid?'':'<b>Check these assumptions</b><br>'+last.warnings.map(esc).join('<br>');
 if(invalid){$('analysis').hidden=activeTab!=='analysis';$('envelope').hidden=true;Array.from($('analysis').children).forEach(el=>el.hidden=!el.classList.contains('load-panel'));return;}Array.from($('analysis').children).forEach(el=>el.hidden=false);$('analysis').hidden=activeTab!=='analysis';$('envelope').hidden=activeTab!=='envelope';
 $('sectionbadge').textContent=state.section;$('diagramTitle').textContent=state.n===2?'Two-beam lift':'Single-beam analysis';$('sharefill').style.width=state.n===1?'100%':state.share+'%';$('share1').textContent='Beam 1 · '+(state.n===1?100:state.share)+'%';$('share2').textContent=state.n===2?'Beam 2 · '+fmt(100-state.share,0)+'%':'';$('share').disabled=state.n===1;
