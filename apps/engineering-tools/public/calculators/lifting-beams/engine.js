@@ -13,6 +13,19 @@ const sections=[[610,125,611.6,229,19.6,11.9,986,3230,39.3,1560,3450,280,300,368
 // AS 4100 cl 6.2 / 6.3: effective-width form factor and member compression capacity.
 // Root radii are ignored (Ag slightly low, conservative). alpha_b = 0 for kf = 1 and the
 // conservative 0.5 for kf < 1 (hot-rolled UB, Table 6.3.3).
+
+// Hollow section catalogue: supplier mass, approximate sharp-corner geometry.
+for(const [d,b,t,m,n] of [[300,200,16,111,1],[350,250,16,136,1],[400,200,16,136,1],[400,300,16,161,1],[300,300,16,136,1],[350,350,16,161,1],[400,400,16,186,1],[300,300,16,136,2],[400,200,16,136,2],[600,300,16,0,1],[600,300,20,0,1]]){
+ const A=b*d-(b-2*t)*(d-2*t),I=n*((b*d**3-(b-2*t)*(d-2*t)**3)/12+(n===2?A*d*d/4:0)),Iy=n*(d*b**3-(d-2*t)*(b-2*t)**3)/12,Z=2*I/(n*d);
+ sections.push({id:'H'+n+'x'+d+'x'+b+'x'+t,name:(n===2?'2 × ':'')+(m?(d===b?'SHS ':'RHS '):'Fabricated box ')+d+' × '+b+' × '+t,mass:n*(m||A*.00785),d:n*d,bf:b,tf:t,tw:t,I,Iy,Z,Ze:Z,J:n*4*((b-t)*(d-t))**2/(2*(b+d-2*t)/t),Iw:0,fy:350,fyw:350,hollow:true,stack:n,Ag:n*A,As:2*n*t*(d-2*t)});
+}
+function hollowState(s,p){
+ const le=Math.max(2*s.L,s.effectiveLength||0)*1000,Mo=Math.sqrt(Math.PI**2*s.E*p.Iy/le**2*s.G*p.J)/1e6,Ms=p.fy*p.Z/1e6,red=Math.min(1,1.8/(Math.sqrt((Ms/Mo)**2+3)+Ms/Mo));
+ const NeX=Math.PI**2*s.E*p.I/le**2/1000,NeY=Math.PI**2*s.E*p.Iy/le**2/1000,Ny=p.fy*p.Ag/1000;
+ const compression={Ag:p.Ag,Ae:p.Ag,kf:1,Ns:Ny,phiNs:.9*Ny,phiNcx:.9/(1/NeX+1/Ny),phiNcy:.9/(1/NeY+1/Ny)};
+ return {...s,capBasis:'ltb',catalogueId:p.id,section:p.name,mass:p.mass,depth:p.d,I:p.I,Z:p.Z,As:p.As,Mcap:.9*Ms*red,Vcap:.9*.6*p.fy*p.As/1000,sectionM:.9*Ms,Mo,reduction:red,frames:null,compression,sectionData:p};
+}
+
 function compressionSection(p){
  const bf=(p.bf-p.tw)/2,bw=p.d-2*p.tf;
  const lf=bf/p.tf*Math.sqrt(p.fy/250),lw=bw/p.tw*Math.sqrt(p.fyw/250);
@@ -45,6 +58,7 @@ function boxedSection(p,s){
 }
 function sectionState(s,id){
  const p0=sections.find(p=>p.id===id);if(!p0)throw new Error('Unknown UB section.');
+ if(p0.hollow)return hollowState(s,p0);
  const boxed=s.capBasis==='boxed'&&Number(s.boxT)>0,p=boxed?boxedSection(p0,s):p0;
  const sectionM=0.9*p.fy*p.Ze/1e6;
  const Vcap=0.9*0.6*p.fyw*(p.d-2*p.tf)*p.tw/1000+(boxed?0.9*0.6*p.fyp*p.plateA/1000:0);
@@ -90,7 +104,7 @@ function suggestSection(s){
  const current=sections.find(p=>p.id===s.catalogueId);
  if(!current||s.capBasis==='verified')return {reason:'Select a catalogue UB with an automatic capacity basis to compare larger sizes. Verified capacities cannot be transferred to another UB.'};
  if(s.loads.reduce((sum,l)=>sum+l.mass,0)<=0)return {reason:'Enter a non-zero payload before sizing.'};
- const candidates=sections.filter(p=>p.mass>current.mass&&p.d>=current.d).sort((a,b)=>a.mass-b.mass);
+ const candidates=sections.filter(p=>!!p.hollow===!!current.hollow&&p.mass>current.mass&&p.d>=current.d).sort((a,b)=>a.mass-b.mass);
  for(const section of candidates){
   const next=sectionState(s,section.id),r=calculate(next,s.wllFactor??1.5);
   if(!r.errors.length&&r.ratio<=1){return {section:section.name,...comparison(next)};}
@@ -181,6 +195,7 @@ function leFactors(s){
 }
 function warnings(s){
  const w=[];
+ if(sections.find(p=>p.id===s.catalogueId)?.hollow)w.push('HOLLOW SECTION TRIAL ONLY: approximate sharp-corner properties, assumed 350 MPa, effective length at least twice lug spacing, simplified compression and gross shear; local buckling, composite seams, connections, fatigue and free-twist stability not verified. Not a certified WLL.');
  if(s.capBasis==='ltb'){
  const f=leFactors(s);
   if(s.effectiveLength<f.le-1e-3){
