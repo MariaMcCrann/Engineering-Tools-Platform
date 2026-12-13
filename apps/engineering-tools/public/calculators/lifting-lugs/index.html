@@ -271,9 +271,10 @@ function calc(w,psiO){
  }
 
  let weldSizing=null;
- const g3=G.att==="bolted"?"Weld, lug to base plate":"Weld, lug to beam flange";
+ const hollow=S.support.supportType==="SHS",pad=hollow&&S.support.shsChoice!=="C"?Math.max(0,+S.support.shsPad):0;
+ const g3=G.att==="bolted"?"Weld, lug to base plate":hollow?(pad>0?"Weld, lug to distribution plate":"Weld, lug to SHS wall (trial)"):"Weld, lug to beam flange";
  const B=S.beam,tf=+B.tf,tw=+B.tw,fyf=+B.fyf,tp=+G.tp;
- const thick=Math.max(t,G.att==="bolted"?tp:tf);
+ const thick=Math.max(t,G.att==="bolted"?tp:hollow?(pad||+S.support.shsT):tf);
  if(G.wt==="fillet"){
   const leg=+G.leg,tw_=0.707*leg,phw=G.cat==="SP"?0.8:0.6,vw=phw*0.6*(+G.fuw)*tw_/1000,d=t+tw_;
   const vn=V/(2*Lb)+3*H*h/(Lb*Lb)+Fz*h/(Lb*d),vl=H/(2*Lb),vt=Fz/(2*Lb),v=Math.hypot(vn,vl,vt);
@@ -286,7 +287,7 @@ function calc(w,psiO){
  }else add(g3,"CJP butt weld","AS 4100 9.7.2.7, matching consumable",svm,0.9*fy,"MPa","Capacity equals the parent plate; same stresses as the base section",0.9,"str",true);
 
  const g4="Beam and base plate";
- if(S.support.supportType==="SHS"){wn.push(["warn","SHS support: UB local checks omitted. See preliminary connection checks at top; complete connection not verified."]);return{Sst,P,V,H,Fz,th,psi,ck,wn,Dp,jaw,fy,fu,b,tt,An,weldSizing};}
+ if(S.support.supportType==="SHS"){if(G.att!=="weld"||G.ori!=="long"||w!=="top"||S.support.shsChoice==="C")wn.push(["err","Selected SHS connection is outside the implemented longitudinal welded top-lug model; through-plate weld geometry and bolted connections require separate design."]);wn.push(["warn","SHS support: lug weld uses actual selected parent thickness for minimum weld size. Lug weld eccentricity is measured from its own attachment plane; support weld eccentricity includes distribution plate. Complete connection not verified."]);return{Sst,P,V,H,Fz,th,psi,ck,wn,Dp,jaw,fy,fu,b,tt,An,weldSizing};}
  if(G.att==="bolted"){
   const bs=BOLT[G.bolt],db=+G.bolt,fuf=G.bgr==="8.8"?830:400,nx=Math.max(2,+G.nx|0),ny=Math.max(2,+G.ny|0),sx=+G.sx,sy=+G.sy,n=nx*ny,lev=h+tp,pry=+G.pry||1;
   let Sx=0,Sy=0;for(let i=0;i<nx;i++)Sx+=((i-(nx-1)/2)*sx)**2*ny;for(let j=0;j<ny;j++)Sy+=((j-(ny-1)/2)*sy)**2*nx;
@@ -515,14 +516,14 @@ function shsConceptRender(){
  $("#shsActions").textContent="Current top lug design actions (existing load inputs): V = "+f(r.V,1)+" kN, H = "+f(r.H,1)+" kN, Fz = "+f(r.Fz,1)+" kN. Trial pin height above SHS = "+f(e,1)+" mm; longitudinal eccentric moment = "+f(r.H*e/1000,2)+" kNm; transverse eccentric moment = "+f(r.Fz*e/1000,2)+" kNm. Enter this pin height separately in the beam calculator. Complete SHS connection capacity not verified.";
  const num=id=>Number(S.support[id]),D=num("shsD"),B=num("shsB"),t=num("shsT"),fy=num("shsFy"),L=num("shsLen"),fr=num("shsRFy"),td=num("shsDia"),leg=num("shsLeg"),fu=num("shsFu"),span=B-2*t;
  if(!(D>2*t&&span>0&&t>0&&fy>0&&L>0&&fr>0&&td>0&&leg>0&&fu>0)){ $("#shsCapacity").textContent="Invalid geometry or material inputs.";return;}
- const rows=[],add=(name,dem,cap,unit)=>rows.push("<tr><td>"+name+"</td><td>"+f(dem,2)+" "+unit+"</td><td>"+f(cap,2)+" "+unit+"</td><td>"+f(dem/cap,2)+"</td></tr>");
+ const rows=[],ratios=[],add=(name,dem,cap,unit)=>{const u=dem/cap;ratios.push(u);rows.push("<tr><td>"+name+"</td><td>"+f(dem,2)+" "+unit+"</td><td>"+f(cap,2)+" "+unit+"</td><td>"+f(u,2)+"</td><td>"+(u>1?"EXCEEDS SCREEN":"WITHIN SCREEN")+"</td></tr>");};
  const V=Math.abs(r.V),H=Math.abs(r.H),F=Math.abs(r.Fz),side=V/2+F*e/span;
  add("Side wall gross direct tension (one wall)",side,.9*fy*t*L/1000,"kN");
- if(c!=="C"){const m=V*span/4/1000+F*e/1000;add("Top wall elastic strip bending (simply supported, no composite credit)",m,.9*fy*L*t*t/6/1e6,"kNm");if(pad>0)add("Distribution plate elastic strip bending (independent span)",m,.9*fr*L*pad*pad/6/1e6,"kNm");}
+ const m=V*span/4/1000+F*e/1000, bare=.9*fy*L*t*t/6/1e6; if(c==="A"&&pad===0)add("Unreinforced top wall strip bending",m,bare,"kNm"); if(c!=="C"&&pad>0)add("Distribution plate independent full-span bending (assumed side support)",m,.9*fr*L*pad*pad/6/1e6,"kNm");
  if(c==="B")add("Diaphragm gross shear (one full plate, clear depth)",Math.hypot(V,H,F),.9*.6*fr*td*(D-2*t)/1000,"kN");
  if(c==="C")add("Through plate gross shear (trial embedded depth)",Math.hypot(V,H,F),.9*.6*fr*S.lugs.top.t*(D-2*t)/1000,"kN");
- add("Two side seam direct resultant (no moment credit)",Math.hypot(V,H,F),2*L*.8*.6*fu*.707*leg/1000,"kN");
- $("#shsCapacity").innerHTML="<h3>Preliminary component capacity screens</h3><p>Idealised independent load paths; no combined system capacity. Effective length is assumed, not verified. Strip model assumes central point load and simple side supports; diaphragm and seam checks are gross direct-action screens only.</p><div class=scroll><table><thead><tr><th>Check</th><th>Demand</th><th>Resistance</th><th>Ratio</th></tr></thead><tbody>"+rows.join("")+"</tbody></table></div><p><b>Connection NOT VERIFIED:</b> punching, local buckling, moment transfer into seams, diaphragm bending, actual effective lengths, fatigue and interaction remain outstanding. A ratio below one does not establish connection capacity.</p>";
+ const qcap=.8*.6*fu*.707*leg/1000, qn=V/(2*L)+3*H*e/(L*L)+F*e/(span*L), q=Math.hypot(qn,H/(2*L),F/(2*L)); if(c!=="C")add("Trial two longitudinal side welds — combined eccentric line demand",q,qcap,"kN/mm");
+ $("#shsCapacity").innerHTML="<h3>Preliminary component capacity screens</h3><p><b>"+(ratios.some(u=>u>1)?"ONE OR MORE SCREENS EXCEEDED":"DISPLAYED SCREENS WITHIN LIMITS — NOT A CONNECTION PASS")+"</b></p><p>Unreinforced wall reference (not a reinforced connection check): "+f(m/bare,2)+". Reinforced top wall bending and actual diaphragm support remain unverified. Independent plate span and two side weld lines assume a positive load path to side walls; effective length and geometry must be verified.</p><div class=scroll><table><thead><tr><th>Check</th><th>Demand</th><th>Resistance</th><th>Ratio</th><th>Screen result</th></tr></thead><tbody>"+rows.join("")+"</tbody></table></div><p><b>Connection NOT VERIFIED:</b> punching, local buckling, moment transfer into seams, diaphragm bending, actual effective lengths, fatigue and interaction remain outstanding. A ratio below one does not establish connection capacity.</p>";
 }
 const syncSupport=()=>Object.keys(DEF.support).forEach(id=>$("#"+id).value=S.support[id]);
 Object.keys(DEF.support).forEach(id=>$("#"+id).addEventListener("change",()=>{S.support[id]=typeof DEF.support[id]==="number"?Number($("#"+id).value):$("#"+id).value;render();save();}));
@@ -535,7 +536,7 @@ function render(){
  if(!clamped(L)&&L.share<100/Math.max(1,L.nb))r.wn.unshift(["warn",`The share on one bottom lug is below an equal split (${f(100/L.nb,0)}%).`]);
  const fail=gv.u>1||err;
  $("#vBig").textContent=f(gv.u,2);$("#vBig").className="big"+(fail?" fail":"");
- const p=$("#vPill");p.textContent=err?"Fix inputs":gv.u>1?"FAIL":S.support.supportType==="SHS"?"LUG ONLY — REVIEW":gv.u>0.9?"OK, little margin":"OK";p.className="pill"+(err||gv.u>1?" fail":gv.u>0.9?" warn":"");
+ const p=$("#vPill");p.textContent=err?"Fix inputs":gv.u>1?"FAIL":S.support.supportType==="SHS"?"LUG ONLY — REVIEW":gv.u>0.9?"OK, little margin":"OK";p.className="pill"+(err||gv.u>1?" fail":S.support.supportType==="SHS"||gv.u>0.9?" warn":"");
  $("#vGov").innerHTML=`Governing: <b>${esc(gv.name)}</b>`;
  const pr=proof(cur,r);
  $("#facts").innerHTML=[["Static sling S",f(r.Sst,1)+" kN"],["Design P*",f(r.P,1)+" kN"],["V / H / Fz",`${f(r.V,0)} / ${f(r.H,0)} / ${f(r.Fz,0)}`],["Calculated angle limit (partial)",maxOop(cur)],...(r.weldSizing?[["Required fillet leg (strength only)",f(r.weldSizing.leg,2)+" mm"],["Required throat (strength only)",f(r.weldSizing.throat,2)+" mm"],["Adopted fillet leg",f(r.weldSizing.adopted,1)+" mm"]]:[]),[`Proof ${f(L.proof,1)}×, φ = 1`,f(pr,2)+(pr>1?" yields":"")],["fy / fu",`${r.fy} / ${r.fu}`]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("");
