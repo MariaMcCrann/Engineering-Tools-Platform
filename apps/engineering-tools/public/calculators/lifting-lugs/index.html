@@ -108,6 +108,7 @@ textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,Menlo,monospace;
  </div>
 </header>
 
+<section class="band" id="shsConcept" style="background:var(--pan)"><div class="wrap"><h2>Supporting section geometry and SHS connection</h2><label>Section type <select id="supportType"><option value="UB">UB / boxed UB</option><option value="SHS">SHS / RHS</option></select></label><div id="shsFields"><label>Depth mm <input id="shsD" type="number" value="400" min="1"></label> <label>Width mm <input id="shsB" type="number" value="400" min="1"></label> <label>Wall mm <input id="shsT" type="number" value="16" min="1"></label> <label>Wall fy MPa <input id="shsFy" type="number" value="350" min="1"></label> <label>Effective transfer length mm <input id="shsLen" type="number" value="300" min="1"></label> <label>Reinforcement fy MPa <input id="shsRFy" type="number" value="350" min="1"></label> <label>Diaphragm thickness mm <input id="shsDia" type="number" value="20" min="1"></label> <label>Side seam fillet leg mm <input id="shsLeg" type="number" value="8" min="1"></label> <label>Weld fu MPa <input id="shsFu" type="number" value="480" min="1"></label><p class="note"><b>Preliminary component checks — complete SHS connection NOT VERIFIED.</b> Existing UB flange/web calculations are not applicable to this SHS. Selecting SHS suppresses UB local support checks; lug plate checks remain separate.</p><label for="shsChoice">Connection arrangement</label><select id="shsChoice"><option value="A">A — External distribution plate</option><option value="B" selected>B — Internal diaphragms and optional distribution plate</option><option value="C">C — Through-plate lug</option></select><label for="shsPad">Trial distribution plate thickness (mm)</label><input type="number" id="shsPad" min="0" max="100" value="20"><div id="shsSketch"></div><p id="shsActions"></p><div id="shsCapacity"></div><p class="note"><b>Load distribution warning:</b> The deck rests on two independent beams, without positive attachment. Crane spreader bars maintain spacing but do not guarantee equal load sharing. Deck centre of gravity, bearing locations, sling lengths, stiffness, tilt and hoisting dynamics may increase individual reactions. Investigate 50/50, 55/45 and 60/40 beam shares and unequal lug shares; these are sensitivity cases, not established maximums. Verify stability, sliding, rollover and retention separately.</p><p class="note">Check actual SHS grade, corner radii, top-wall plastification/punching, side-wall yielding/buckling, diaphragm and weld load paths, combined forces, fatigue, shackle clearance, fabrication access and inspection. No fabrication approval.</p></div></div></section>
 <section class="band">
  <div class="wrap">
   <h2>Load and rigging</h2>
@@ -173,7 +174,7 @@ textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,Menlo,monospace;
  </div>
 </section>
 
-<section class="band" id="shsConcept" style="background:var(--pan)"><div class="wrap"><h2>SHS 400 × 400 × 16 — lifting lug connection concepts</h2><p class="note"><b>Concept study only — SHS connection NOT ASSESSED.</b> Existing UB flange/web calculations are not applicable to this SHS. Selecting a concept does not change or validate the existing numerical lug checks.</p><label for="shsChoice">Connection arrangement</label><select id="shsChoice"><option value="A">A — External distribution plate</option><option value="B" selected>B — Internal diaphragms and optional distribution plate</option><option value="C">C — Through-plate lug</option></select><label for="shsPad">Trial distribution plate thickness (mm)</label><input type="number" id="shsPad" min="0" max="100" value="20"><div id="shsSketch"></div><p id="shsActions"></p><p class="note"><b>Load distribution warning:</b> The deck rests on two independent beams, without positive attachment. Crane spreader bars maintain spacing but do not guarantee equal load sharing. Deck centre of gravity, bearing locations, sling lengths, stiffness, tilt and hoisting dynamics may increase individual reactions. Investigate 50/50, 55/45 and 60/40 beam shares and unequal lug shares; these are sensitivity cases, not established maximums. Verify stability, sliding, rollover and retention separately.</p><p class="note">Check actual SHS grade, corner radii, top-wall plastification/punching, side-wall yielding/buckling, diaphragm and weld load paths, combined forces, fatigue, shackle clearance, fabrication access and inspection. No fabrication approval.</p></div></section>
+
 <section class="band" style="background:var(--pan)">
  <div class="wrap">
   <h2>Design basis and limits</h2>
@@ -285,6 +286,7 @@ function calc(w,psiO){
  }else add(g3,"CJP butt weld","AS 4100 9.7.2.7, matching consumable",svm,0.9*fy,"MPa","Capacity equals the parent plate; same stresses as the base section",0.9,"str",true);
 
  const g4="Beam and base plate";
+ if($("#supportType").value==="SHS"){wn.push(["warn","SHS support: UB local checks omitted. See preliminary connection checks at top; complete connection not verified."]);return{Sst,P,V,H,Fz,th,psi,ck,wn,Dp,jaw,fy,fu,b,tt,An,weldSizing};}
  if(G.att==="bolted"){
   const bs=BOLT[G.bolt],db=+G.bolt,fuf=G.bgr==="8.8"?830:400,nx=Math.max(2,+G.nx|0),ny=Math.max(2,+G.ny|0),sx=+G.sx,sy=+G.sy,n=nx*ny,lev=h+tp,pry=+G.pry||1;
   let Sx=0,Sy=0;for(let i=0;i<nx;i++)Sx+=((i-(nx-1)/2)*sx)**2*ny;for(let j=0;j<ny;j++)Sy+=((j-(ny-1)/2)*sy)**2*nx;
@@ -394,7 +396,7 @@ const BF=B=>{const cu=B.sec==="c";return[{k:"sec",l:"Section",opts:[...UB.map(u=
 function renderBm(){$("#bmIn").innerHTML=`<fieldset><legend>Section and geometry</legend><div class="grid">${BF(S.beam).map(o=>field("b_"+o.k,o,o.val??S.beam[o.k])).join("")}</div></fieldset><p class="note">Section properties are calculated from d, bf, tf and tw, ignoring root radii, which is slightly conservative. The beam hangs from the top lug(s), with the bottom lug loads factored by γδ plus factored self weight. Leave le at the full beam length unless the beam is braced; αm = 1.0 is conservative.</p>`}
 function rowsHtml(ck){return ck.map(c=>{const d=c.unit==="MPa"||c.unit==="kN"?1:c.unit==="kN/mm"?3:c.unit===""?2:c.unit==="kNm"?2:1;return`<tr><td>${esc(c.name)}</td><td>${esc(c.cl)}</td><td class="f">${esc(c.fx)}</td><td class="n">${f(c.dem,d)} ${c.unit}</td><td class="n">${f(c.cap,d)} ${c.unit}</td><td class="n">${f(c.u,2)}</td><td class="res${c.u>1?" fail":""}">${c.u>1?"FAIL":"OK"}</td></tr>`}).join("")}
 function renderBeam(){
- if(clamped(S.ld)){ $("#bBig").textContent="—";$("#bBig").className="big";$("#bPill").textContent="NOT ASSESSED";$("#bPill").className="pill warn";$("#bGov").textContent="Use the detailed Lifting Beams tool for supported payload and independently verified stability.";$("#bFacts").innerHTML="";$("#bMsgs").innerHTML="<li class=\"warn\">Global beam, deck contact, retention and stability require separate verification. Lug results alone do not establish system WLL.</li>";$("#bcalc tbody").innerHTML="";$("#bsv").innerHTML="";return; }
+ if(clamped(S.ld)||$("#supportType").value==="SHS"){ $("#bBig").textContent="—";$("#bBig").className="big";$("#bPill").textContent="NOT ASSESSED";$("#bPill").className="pill warn";$("#bGov").textContent="Use the detailed Lifting Beams tool for supported payload and independently verified stability.";$("#bFacts").innerHTML="";$("#bMsgs").innerHTML="<li class=\"warn\">Global beam, deck contact, retention and stability require separate verification. Lug results alone do not establish system WLL.</li>";$("#bcalc tbody").innerHTML="";$("#bsv").innerHTML="";return; }
  const r=calcBeam(),gv=gov(r),err=r.wn.some(w=>w[0]==="err");
  $("#bBig").textContent=f(gv.u,2);$("#bBig").className="big"+(gv.u>1||err?" fail":"");
  const p=$("#bPill");p.textContent=err?"Fix inputs":gv.u>1?"FAIL":"CHECKS ONLY — REVIEW";p.className="pill"+(err||gv.u>1?" fail":" warn");
@@ -501,6 +503,7 @@ function drawLug(r){
 /* ---------- results ---------- */
 
 function shsConceptRender(){
+ const active=$("#supportType").value==="SHS";$("#shsFields").hidden=!active;if(!active)return;
  const c=$("#shsChoice").value,pad=c==="C"?0:Math.max(0,Number($("#shsPad").value)||0),h=Number(S.lugs.top.h),r=calc("top"),e=h+pad;
  const shell='<path d="M65 85 H235 V255 H65 Z M72 92 V248 H228 V92 Z" fill="#527fa3" fill-rule="evenodd"/>';
  const plate=pad>0?'<rect x="60" y="75" width="180" height="10" fill="#c7954d"/>':'';
@@ -509,11 +512,22 @@ function shsConceptRender(){
  const diaphragm=c==="B"?'<rect x="72" y="92" width="156" height="156" fill="#278b78" opacity=".35" stroke="#278b78" stroke-dasharray="5 3"/>':c==="C"?'<rect x="137" y="85" width="26" height="145" fill="#278b78"/><path d="M72 150 H228" stroke="#278b78" stroke-width="8" stroke-dasharray="5 3"/>':'';
  const notes={A:"Distribution plate must transfer forces to the SHS side walls; top wall bending, punching and perimeter welds require design. Plate alone does not guarantee adequate distribution.",B:"Transverse diaphragms beneath the lug, with optional external plate. Check longitudinal force transfer, diaphragm spacing and weld access from the beam ends.",C:"Lug extends into SHS and connects to internal reinforcement. Slot weakens the top wall; verify net section, stress concentrations, welds and fatigue."};
  $("#shsSketch").innerHTML='<svg viewBox="0 0 300 280" style="width:100%;max-width:360px;height:auto" role="img" aria-label="Conceptual SHS cross section">'+shell+diaphragm+plate+lug+'<text x="150" y="272" text-anchor="middle" fill="currentColor" font-size="12">400 × 400 × 16 SHS — not to scale</text></svg><p>'+notes[c]+'</p>';
- $("#shsActions").textContent="Current top lug design actions (existing load inputs): V = "+f(r.V,1)+" kN, H = "+f(r.H,1)+" kN, Fz = "+f(r.Fz,1)+" kN. Trial pin height above SHS = "+f(e,1)+" mm; longitudinal eccentric moment = "+f(r.H*e/1000,2)+" kNm; transverse eccentric moment = "+f(r.Fz*e/1000,2)+" kNm. Enter this pin height separately in the beam calculator. No SHS connection capacity calculated.";
+ $("#shsActions").textContent="Current top lug design actions (existing load inputs): V = "+f(r.V,1)+" kN, H = "+f(r.H,1)+" kN, Fz = "+f(r.Fz,1)+" kN. Trial pin height above SHS = "+f(e,1)+" mm; longitudinal eccentric moment = "+f(r.H*e/1000,2)+" kNm; transverse eccentric moment = "+f(r.Fz*e/1000,2)+" kNm. Enter this pin height separately in the beam calculator. Complete SHS connection capacity not verified.";
+ const num=id=>Number($("#"+id).value),D=num("shsD"),B=num("shsB"),t=num("shsT"),fy=num("shsFy"),L=num("shsLen"),fr=num("shsRFy"),td=num("shsDia"),leg=num("shsLeg"),fu=num("shsFu"),span=B-2*t;
+ if(!(D>2*t&&span>0&&t>0&&fy>0&&L>0&&fr>0&&td>0&&leg>0&&fu>0)){ $("#shsCapacity").textContent="Invalid geometry or material inputs.";return;}
+ const rows=[],add=(name,dem,cap,unit)=>rows.push("<tr><td>"+name+"</td><td>"+f(dem,2)+" "+unit+"</td><td>"+f(cap,2)+" "+unit+"</td><td>"+f(dem/cap,2)+"</td></tr>");
+ const V=Math.abs(r.V),H=Math.abs(r.H),F=Math.abs(r.Fz),side=V/2+F*e/span;
+ add("Side wall gross direct tension (one wall)",side,.9*fy*t*L/1000,"kN");
+ if(c!=="C"){const m=V*span/4/1000+F*e/1000;add("Top wall elastic strip bending (simply supported, no composite credit)",m,.9*fy*L*t*t/6/1e6,"kNm");if(pad>0)add("Distribution plate elastic strip bending (independent span)",m,.9*fr*L*pad*pad/6/1e6,"kNm");}
+ if(c==="B")add("Diaphragm gross shear (one full plate, clear depth)",Math.hypot(V,H,F),.9*.6*fr*td*(D-2*t)/1000,"kN");
+ if(c==="C")add("Through plate gross shear (trial embedded depth)",Math.hypot(V,H,F),.9*.6*fr*S.lugs.top.t*(D-2*t)/1000,"kN");
+ add("Two side seam direct resultant (no moment credit)",Math.hypot(V,H,F),2*L*.8*.6*fu*.707*leg/1000,"kN");
+ $("#shsCapacity").innerHTML="<h3>Preliminary component capacity screens</h3><p>Idealised independent load paths; no combined system capacity. Effective length is assumed, not verified. Strip model assumes central point load and simple side supports; diaphragm and seam checks are gross direct-action screens only.</p><div class=scroll><table><thead><tr><th>Check</th><th>Demand</th><th>Resistance</th><th>Ratio</th></tr></thead><tbody>"+rows.join("")+"</tbody></table></div><p><b>Connection NOT VERIFIED:</b> punching, local buckling, moment transfer into seams, diaphragm bending, actual effective lengths, fatigue and interaction remain outstanding. A ratio below one does not establish connection capacity.</p>";
 }
+["supportType","shsD","shsB","shsT","shsFy","shsLen","shsRFy","shsDia","shsLeg","shsFu"].forEach(id=>$("#"+id).addEventListener("change",render));
 $("#shsChoice").addEventListener("change",shsConceptRender);
 $("#shsPad").addEventListener("input",shsConceptRender);
-$("#shsConceptOpen").addEventListener("click",()=>{shsConceptRender();$("#shsConcept").scrollIntoView({behavior:"smooth"});});
+$("#shsConceptOpen").addEventListener("click",()=>{$("#supportType").value="SHS";render();$("#shsConcept").scrollIntoView({behavior:"smooth"});});
 
 function render(){
  shsConceptRender();
@@ -522,7 +536,7 @@ function render(){
  if(!clamped(L)&&L.share<100/Math.max(1,L.nb))r.wn.unshift(["warn",`The share on one bottom lug is below an equal split (${f(100/L.nb,0)}%).`]);
  const fail=gv.u>1||err;
  $("#vBig").textContent=f(gv.u,2);$("#vBig").className="big"+(fail?" fail":"");
- const p=$("#vPill");p.textContent=err?"Fix inputs":gv.u>1?"FAIL":gv.u>0.9?"OK, little margin":"OK";p.className="pill"+(err||gv.u>1?" fail":gv.u>0.9?" warn":"");
+ const p=$("#vPill");p.textContent=err?"Fix inputs":gv.u>1?"FAIL":$("#supportType").value==="SHS"?"LUG ONLY — REVIEW":gv.u>0.9?"OK, little margin":"OK";p.className="pill"+(err||gv.u>1?" fail":gv.u>0.9?" warn":"");
  $("#vGov").innerHTML=`Governing: <b>${esc(gv.name)}</b>`;
  const pr=proof(cur,r);
  $("#facts").innerHTML=[["Static sling S",f(r.Sst,1)+" kN"],["Design P*",f(r.P,1)+" kN"],["V / H / Fz",`${f(r.V,0)} / ${f(r.H,0)} / ${f(r.Fz,0)}`],["Calculated angle limit (partial)",maxOop(cur)],...(r.weldSizing?[["Required fillet leg (strength only)",f(r.weldSizing.leg,2)+" mm"],["Required throat (strength only)",f(r.weldSizing.throat,2)+" mm"],["Adopted fillet leg",f(r.weldSizing.adopted,1)+" mm"]]:[]),[`Proof ${f(L.proof,1)}×, φ = 1`,f(pr,2)+(pr>1?" yields":"")],["fy / fu",`${r.fy} / ${r.fu}`]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("");
