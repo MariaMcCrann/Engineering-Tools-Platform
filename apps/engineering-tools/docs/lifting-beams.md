@@ -51,3 +51,11 @@ The editable additional WLL factor defaults to 1.5 and must be >= 1.0. Calculate
 The deck verdict uses the WLL estimate; the original member utilisation and limits remain separate. Thus a load may satisfy the member checks and still fail the WLL estimate. Failure is displayed with red text/border and a direct status message. Automatic size suggestions search heavier, equally deep or deeper catalogue UBs under unchanged geometry, load sharing, restraint assumptions and factors. Only candidates meeting the additional-factor screening are suggested. Custom/verified member capacities are never transferred to another section; no candidate is claimed suitable as a complete lifting assembly.
 
 Capacity fields display one decimal place while automatic catalogue calculations retain full precision. Applied bending/shear demands and calculated displacement are explicitly labelled, with capacity/deflection limits named beneath them.
+
+## Hollow-section comparison and overload reporting
+
+The independent hollow-section table uses the same catalogue state, section bending capacity, member bending capacity, compression and shear checks as choosing that section in the main calculator. The approximate hollow section model uses an effective length no less than twice the lug spacing (or a greater entered effective length); both the nominal input and the actual screening length are reported. It remains a preliminary gross-section screen.
+
+The entered-payload utilisation and governing check are reported separately from the member ceiling and its governing check. The ceiling scales the entered load pattern, keeping self-weight fixed. Where reduced shear capacity becomes zero while shear demand is positive, the numerical solver treats utilisation as infinite (failure); the display reports zero reduced shear capacity rather than a fabricated percentage. A finite ceiling at a lower load is not contradictory.
+
+The additional WLL calculation factor is applied after the member ceiling is calculated. Passing numerical member screening does not mean the entered payload is within the additional WLL estimate; the verdict explicitly distinguishes these two outcomes. Neither is a certified WLL or lift approval.
