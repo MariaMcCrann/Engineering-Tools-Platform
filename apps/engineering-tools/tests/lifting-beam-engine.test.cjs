@@ -35,7 +35,7 @@ for(const section of B.sections){
  assert.ok(state.Mcap>0 && state.Mcap<=state.sectionM);
  const limit=B.ceiling(state);
  near(B.calculate(state,limit.mass/state.loads[0].mass).ratio,1,1e-6);
- assert.ok(B.sectionState({...state,effectiveLength:15},section.id).Mcap<B.sectionState({...state,effectiveLength:3},section.id).Mcap);
+ assert.ok(B.sectionState({...state,effectiveLength:section.hollow?100:15},section.id).Mcap<B.sectionState({...state,effectiveLength:3},section.id).Mcap);
  assert.ok(B.ceiling({...state,share:70}).mass<B.ceiling({...state,share:50}).mass);
 }
 const chosen=B.sectionState(B.defaults(),'410UB59.7');
@@ -192,4 +192,50 @@ console.log('Lug eccentricity moment, deflection, depth and validation checks pa
  assert.ok(B.calculate(box).warnings.some(w=>w.startsWith('Twist restraint at the lugs')));
  assert.equal(B.defaults().beamSep,4);
  console.log('Boxed UB (Bredt J, mass, fy, capacity) and cross-frame (bay length, twin-beam system buckling, beam separation) checks passed.');
+}
+
+
+// Rounded regression fixture: 10.5 m beam, 9.9 m between lugs, 49.3 t across two beams.
+// Reproduces the 100,000,000,000% display bug and a finite 16.27 t member ceiling.
+{
+ const base={...B.defaults(),L:9.9,o:.3,effectiveLength:13.86,loads:[
+  {type:'udl',mass:45.1,width:6.4,center:4.95},
+  {type:'udl',mass:2.1,width:.3,center:1.75},
+  {type:'udl',mass:2.1,width:.3,center:8.15}]};
+ const rows=B.hollowComparison(base),rhs=rows.find(q=>q.section.id==='H1x300x200x16');
+ assert.equal(rows.length,B.sections.filter(p=>p.hollow).length);
+ assert.equal(rhs.ratio,Infinity);
+ assert.equal(rhs.shearCapacityExhausted,true);
+ assert.equal(rhs.status,'exceeded');
+ assert.match(rhs.trialGoverning,/zero reduced shear capacity/);
+ assert.equal(rhs.ceilingGoverning,'Deflection');
+ near(rhs.ceiling,16.27,.01);near(rhs.wll,10.85,.01);
+ const shs=rows.find(q=>q.section.id==='H1x400x400x16');
+ near(shs.payload,49.3);near(shs.ratio,.872,.001);near(shs.ceiling,56.96,.01);near(shs.wll,37.97,.01);
+ assert.equal(shs.status,'within');assert.equal(shs.wllStatus,'exceeded');
+ assert.equal(shs.trialGoverning,'Deflection');assert.equal(shs.ceilingGoverning,'Deflection');
+ near(rhs.trial.hollowLe,19.8);
+ near(B.sectionState({...base,effectiveLength:3},rhs.section.id).Mcap,rhs.trial.Mcap);
+ assert.ok(B.sectionState({...base,effectiveLength:22},rhs.section.id).Mcap<rhs.trial.Mcap);
+ // A finite ceiling remains valid even when the trial numerical utilisation is infinite.
+ const payload=base.loads.reduce((sum,l)=>sum+l.mass,0);
+ for(const q of rows){
+  const selected=B.sectionState(base,q.section.id),main=B.comparison(selected);
+  assert.equal(q.ratio,main.ratio);near(q.ceiling,main.ceiling);
+  assert.equal(q.trialGoverning,main.trialGoverning);
+  assert.equal(q.ceilingGoverning,main.ceilingGoverning);
+  near(B.calculate(selected,q.ceiling/payload).ratio,1,1e-6);
+  assert.ok(B.calculate(selected,(q.ceiling/payload)*1.001).ratio>1);
+ }
+ // Inclined slings and asymmetric sharing must also use the same compression model.
+ for(const q of B.hollowComparison({...base,angle:30,share:60})){
+  const selected=B.sectionState({...base,angle:30,share:60},q.section.id),main=B.comparison(selected);
+  assert.equal(q.ratio,main.ratio);near(q.ceiling,main.ceiling);
+  assert.equal(q.trialGoverning,main.trialGoverning);
+ }
+ // A general custom-beam overload remains a failure in the solver, not a passing sentinel.
+ const custom={...B.defaults(),catalogueId:'custom',capBasis:'verified',Mcap:5,Vcap:50,loads:[{type:'point',mass:50,width:0,center:3.95}]};
+ assert.equal(B.calculate(custom).ratio,Infinity);
+ assert.equal(B.comparison(custom).status,'exceeded');
+ console.log('Hollow screenshot regression, hard shear failure, effective-length floor, ceiling consistency and inclined sling comparison passed.');
 }

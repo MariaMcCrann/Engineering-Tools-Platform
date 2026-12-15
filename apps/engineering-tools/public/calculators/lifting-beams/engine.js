@@ -23,7 +23,7 @@ function hollowState(s,p){
  const le=Math.max(2*s.L,s.effectiveLength||0)*1000,Mo=Math.sqrt(Math.PI**2*s.E*p.Iy/le**2*s.G*p.J)/1e6,Ms=p.fy*p.Z/1e6,red=Math.min(1,1.8/(Math.sqrt((Ms/Mo)**2+3)+Ms/Mo));
  const NeX=Math.PI**2*s.E*p.I/le**2/1000,NeY=Math.PI**2*s.E*p.Iy/le**2/1000,Ny=p.fy*p.Ag/1000;
  const compression={Ag:p.Ag,Ae:p.Ag,kf:1,Ns:Ny,phiNs:.9*Ny,phiNcx:.9/(1/NeX+1/Ny),phiNcy:.9/(1/NeY+1/Ny)};
- return {...s,capBasis:'ltb',catalogueId:p.id,section:p.name,mass:p.mass,depth:p.d,I:p.I,Z:p.Z,As:p.As,Mcap:.9*Ms*red,Vcap:.9*.6*p.fy*p.As/1000,sectionM:.9*Ms,Mo,reduction:red,frames:null,compression,sectionData:p};
+ return {...s,capBasis:'ltb',catalogueId:p.id,section:p.name,mass:p.mass,depth:p.d,I:p.I,Z:p.Z,As:p.As,Mcap:.9*Ms*red,Vcap:.9*.6*p.fy*p.As/1000,sectionM:.9*Ms,Mo,reduction:red,frames:null,compression,hollowLe:le/1000,sectionData:p};
 }
 
 function compressionSection(p){
@@ -86,16 +86,24 @@ function sectionState(s,id){
  const compression={...comp,phiNcx:ax*comp.phiNs,phiNcy:ay===null?null:ay*comp.phiNs};
  return {...s,catalogueId:id,section:boxed?p0.name+' boxed, '+p.boxT+' mm plates':p0.name,mass:p.mass,depth:p.d,I:p.I,Z:p.Z,As:p.d*p.tw+(boxed?p.plateA:0),compression,
   Mcap:s.capBasis==='verified'?s.Mcap:Mcap,Vcap:s.capBasis==='verified'?s.Vcap:Vcap,
-  sectionM,Mo,reduction,frames,sectionData:p};
+  sectionM,Mo,reduction,frames,hollowLe:null,sectionData:p};
 }
 function resolveState(s){return s.catalogueId&&s.catalogueId!=='custom'?sectionState(s,s.catalogueId):s;}
 function comparison(s){
  const r=calculate(s);if(r.errors.length)return {errors:r.errors};
  const c=ceiling(s),wllFactor=s.wllFactor??1.5,wll=c?c.mass/wllFactor:null;
  return {errors:[],wllFactor,wll,wllRemaining:wll===null?null:wll-r.payload,wllUtilisation:wll===null?null:wll>0?r.payload/wll:r.payload>0?Infinity:0,wllStatus:wll===null?'unavailable':r.payload>wll+1e-9?'exceeded':'within',payload:r.payload,ceiling:c?.mass??null,remaining:c?c.mass-r.payload:null,
-  governing:c?.governing??r.governing,ratio:r.ratio,
+  governing:c?.governing??r.governing,trialGoverning:r.governing,ceilingGoverning:c?.governing??null,shearCapacityExhausted:r.shearCapacityExhausted,ratio:r.ratio,
   status:r.ratio>1?'exceeded':'within',
   scope:s.capBasis==='verified'?'Entered member capacities':s.capBasis==='section'?'Top flange continuously restrained (user confirmed)':s.capBasis==='boxed'?'Boxed UB, buckling screening':s.capBasis==='frames'?'Cross-frames between beams, buckling screening':'Preliminary member screening'};
+}
+
+// Use the same catalogue state and checks as selecting the hollow section in the main analysis.
+function hollowComparison(s){
+ return sections.filter(p=>p.hollow).map(p=>{
+  const trial=sectionState(s,p.id);
+  return {section:p,trial,...comparison(trial)};
+ });
 }
 
 function suggestSection(s){
@@ -109,7 +117,7 @@ function suggestSection(s){
   const next=sectionState(s,section.id),r=calculate(next,s.wllFactor??1.5);
   if(!r.errors.length&&r.ratio<=1){return {section:section.name,...comparison(next)};}
  }
- return {reason:'No larger UB in this catalogue meets the calculated WLL screening for these inputs. Review the lifting arrangement or obtain a separately designed lifting system.'};
+ return {reason:'No larger '+(current.hollow?'hollow section':'UB')+' in this catalogue meets the calculated WLL screening for these inputs. Review the lifting arrangement or obtain a separately designed lifting system.'};
 }
 const defaults=()=>({catalogueId:'460UB67.1',effectiveLength:11.06,effectiveLengthManual:false,leEnds:'FF',klPos:'top',kr:1,Ncap:0,depth:453.8,lugHeight:90,wllFactor:1.5,restraintConfirmed:false,restraintDetail:'',boxT:10,boxGrade:'350',frameSpacing:2.5,beamSep:4,project:'Bridge deck lift',number:'',designer:'Maria',section:'460 UB 67.1',L:7.9,o:0.3,mass:67.1,E:200000,G:80000,I:295800000,As:3859,Z:1303000,Mcap:399.33,Vcap:625.16,capBasis:'ltb',share:50,n:2,dynamic:1,gG:1.2,gQ:1.5,defRatio:250,stiffness:1,angle:0,loads:[{type:'udl',mass:27.3,width:7.5,center:3.95}]});
 function validate(s){
@@ -171,8 +179,15 @@ function calculate(s,scale=1){
  const phiMs=s.sectionM??s.Mcap,userN=s.capBasis==='verified'||!s.compression;
  const beams=shares.map((share,i)=>{let u=response(s,share,scale,true),v=response(s,share,scale,false),r=s.angle*Math.PI/180;
   // AS 4100 cl 5.12.3: shear capacity reduced where M* > 0.75 phiMs, checked along the beam.
-  let uv=0;const xs=[...u.critical.flatMap(x=>[x-1e-8,x+1e-8]),...u.samples.map(p=>p.x)].filter(x=>x>=-s.o&&x<=s.L+s.o);
-  for(const x of xs){const m=Math.abs(u.M(x)),f=m<=0.75*phiMs?1:Math.max(0,2.2-1.6*m/phiMs),vv=Math.abs(u.V(x));uv=Math.max(uv,f>0?vv/(s.Vcap*f):vv>0?1e9:0);}
+  let uv=0,shearCapacityExhausted=false,shearInteraction=false;const xs=[...u.critical.flatMap(x=>[x-1e-8,x+1e-8]),...u.samples.map(p=>p.x)].filter(x=>x>=-s.o&&x<=s.L+s.o);
+  for(const x of xs){
+   const m=Math.abs(u.M(x)),f=m<=0.75*phiMs?1:Math.max(0,2.2-1.6*m/phiMs),vv=Math.abs(u.V(x));
+   // A positive shear demand with zero reduced capacity has no finite utilisation.
+   // Keep it as a hard failure in the numerical solver; never display a made-up percentage.
+   const exhausted=f===0&&vv>0,ratio=f>0?vv/(s.Vcap*f):exhausted?Infinity:0;
+   if(exhausted)shearCapacityExhausted=true;
+   if(ratio>uv){uv=ratio;shearInteraction=f<1;}
+  }
   // Inclined slings: uniform compression between the lugs, AS 4100 Section 8 linear interaction
   // (section 8.3, in-plane 8.4.2.2 and out-of-plane 8.4.4.1 simplified forms).
   const N=u.N;let uc=0,combined=null;
@@ -180,10 +195,12 @@ function calculate(s,scale=1){
    if(userN){uc=N/s.Ncap+u.maxM/s.Mcap;combined={N,basis:'user',phiNc:s.Ncap};}
    else{const c=s.compression,parts=[N/c.phiNs+u.maxM/phiMs,N/c.phiNcx+u.maxM/phiMs];if(c.phiNcy!==null)parts.push(N/c.phiNcy+u.maxM/s.Mcap);uc=Math.max(...parts);combined={N,basis:'catalogue',phiNs:c.phiNs,phiNcx:c.phiNcx,phiNcy:c.phiNcy};}
   }
-  return {name:'Beam '+(i+1),share,u,v,um:u.maxM/s.Mcap,uv,ud:v.maxD/(s.L*1000/s.defRatio),uc,combined,Me:u.Me,e:u.e,sling:Math.max(u.RA,u.RB)/Math.cos(r),slingService:Math.max(v.RA,v.RB)/Math.cos(r),H:N,stress:u.maxM*1e6/s.Z};});
+  return {name:'Beam '+(i+1),share,u,v,um:u.maxM/s.Mcap,uv,shearCapacityExhausted,shearInteraction,ud:v.maxD/(s.L*1000/s.defRatio),uc,combined,Me:u.Me,e:u.e,sling:Math.max(u.RA,u.RB)/Math.cos(r),slingService:Math.max(v.RA,v.RB)/Math.cos(r),H:N,stress:u.maxM*1e6/s.Z};});
  let ratios=[Math.max(...beams.map(b=>b.um)),Math.max(...beams.map(b=>b.uv)),Math.max(...beams.map(b=>b.ud)),Math.max(...beams.map(b=>b.uc))];
  let index=ratios.indexOf(Math.max(...ratios));
- return {errors:[],warnings:warnings(s),beams,ratios,governing:['Bending','Shear','Deflection','Combined compression and bending'][index],ratio:ratios[index],payload:s.loads.reduce((v,l)=>v+l.mass,0)*scale,tare:s.mass*(s.L+2*s.o)*s.n/1000};
+ const shearCapacityExhausted=beams.some(b=>b.shearCapacityExhausted);
+ const shearGoverning=shearCapacityExhausted?'Bending–shear interaction (zero reduced shear capacity)':beams.some(b=>b.uv===ratios[1]&&b.shearInteraction)?'Bending–shear interaction':'Shear';
+ return {errors:[],warnings:warnings(s),beams,ratios,shearCapacityExhausted,governing:['Bending',shearGoverning,'Deflection','Combined compression and bending'][index],ratio:ratios[index],payload:s.loads.reduce((v,l)=>v+l.mass,0)*scale,tare:s.mass*(s.L+2*s.o)*s.n/1000};
 }
 // AS 4100 cl 5.6.3: Le = kt kl kr l. kt from Table 5.6.3(1) (nw = 1), kl Table 5.6.3(2), kr Table 5.6.3(3).
 function leFactors(s){
@@ -219,5 +236,5 @@ function ceiling(s){
  const r=calculate(s,low);return {mass:base*low,governing:r.governing};
 }
 function envelope(s,widths){return widths.map(width=>{let state={...s,loads:[{type:'udl',mass:1,width,center:s.L/2}]};let c=ceiling(state);return {width,...c};});}
-const api={plateFy,boxedSection,leFactors,compressionSection,columnFactor,warnings,sections,sectionSource,sectionState,resolveState,comparison,suggestSection,g,defaults,validate,response,calculate,ceiling,envelope};if(typeof module!=='undefined')module.exports=api;else root.BeamEngine=api;
+const api={plateFy,boxedSection,leFactors,compressionSection,columnFactor,warnings,sections,sectionSource,sectionState,resolveState,comparison,hollowComparison,suggestSection,g,defaults,validate,response,calculate,ceiling,envelope};if(typeof module!=='undefined')module.exports=api;else root.BeamEngine=api;
 })(typeof window!=='undefined'?window:globalThis);
